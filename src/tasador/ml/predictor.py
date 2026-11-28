@@ -144,16 +144,17 @@ class TabularPricePredictor:
         if not self.is_loaded:
             return []
 
-        scenarios: list[tuple[str, dict[str, Any]]] = []
+        scenarios: list[tuple[str, dict[str, Any], bool]] = []
         if prop.micro_barrio:
-            scenarios.append((f"Barrio {prop.micro_barrio}", {"micro_barrio": None}))
+            scenarios.append((f"Barrio {prop.micro_barrio}", {"micro_barrio": None}, False))
         if prop.tipo_vivienda != "Piso":
-            scenarios.append((f"Tipología: {prop.tipo_vivienda}", {"tipo_vivienda": "Piso"}))
+            scenarios.append((f"Tipología: {prop.tipo_vivienda}", {"tipo_vivienda": "Piso"}, False))
 
         scenarios.append(
             (
                 "Vivienda exterior" if prop.exterior else "Orientación interior",
                 {"exterior": not prop.exterior},
+                not prop.exterior,
             )
         )
         if prop.planta >= 2 and prop.tipo_vivienda != "Casa o chalet":
@@ -161,31 +162,36 @@ class TabularPricePredictor:
                 (
                     "Con ascensor" if prop.ascensor else f"Sin ascensor (planta {prop.planta})",
                     {"ascensor": not prop.ascensor},
+                    not prop.ascensor,
                 )
             )
         if prop.terraza:
-            scenarios.append(("Terraza", {"terraza": False}))
+            scenarios.append(("Terraza", {"terraza": False}, False))
         if prop.garaje:
-            scenarios.append(("Plaza de garaje", {"garaje": False}))
+            scenarios.append(("Plaza de garaje", {"garaje": False}, False))
         if prop.aire_acondicionado:
-            scenarios.append(("Aire acondicionado", {"aire_acondicionado": False}))
+            scenarios.append(("Aire acondicionado", {"aire_acondicionado": False}, False))
         if prop.trastero:
-            scenarios.append(("Trastero", {"trastero": False}))
+            scenarios.append(("Trastero", {"trastero": False}, False))
 
         if not scenarios:
             return []
 
-        alt_rows = [self._to_row_dict(prop, overrides) for _, overrides in scenarios]
+        alt_rows = [self._to_row_dict(prop, overrides) for _, overrides, _ in scenarios]
         alt_features = build_feature_dataframe(pd.DataFrame(alt_rows))
         alt_preds = self._pipeline.predict(alt_features)
 
         factors: list[TabularFactor] = []
         factor_scale = self.market_update_factor
-        for (label, _), alt_raw in zip(scenarios, alt_preds, strict=True):
+        for (label, _, is_drawback), alt_raw in zip(scenarios, alt_preds, strict=True):
             alt_price = max(float(alt_raw) * factor_scale, 25000.0)
             diff = base_price - alt_price
             impact_eur = int(round(diff / 500.0) * 500)
             if abs(impact_eur) < 1500:
+                continue
+            if impact_eur < 0 and not is_drawback:
+                continue
+            if impact_eur > 0 and is_drawback:
                 continue
             impact_pct = round((diff / max(alt_price, 1.0)) * 100.0, 1)
             factors.append(

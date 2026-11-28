@@ -260,6 +260,45 @@ def test_find_comparables_aligns_with_renovated_visual_score() -> None:
     assert min(c.precio_m2 for c in comparables) >= 3800
 
 
+def test_explain_base_price_hides_negative_barrio_but_keeps_structural_drawbacks() -> None:
+    predictor = _load_predictor()
+    concepcion = PropertyInput(
+        barrio="Ciudad Lineal",
+        micro_barrio="Concepción",
+        tipo_vivienda="Piso",
+        metros_cuadrados=76.0,
+        habitaciones=2,
+        banos=1,
+        planta=5,
+        ascensor=True,
+        exterior=True,
+        terraza=True,
+        aire_acondicionado=True,
+    )
+    base_price, _ = predictor.predict_base_price(concepcion)
+    factors = predictor.explain_base_price(concepcion, base_price)
+    assert factors
+    assert all(f.impacto_eur > 0 for f in factors)
+    assert not any(f.factor.startswith("Barrio ") and f.impacto_eur < 0 for f in factors)
+
+    sin_ascensor = PropertyInput(
+        barrio="Chamberí",
+        tipo_vivienda="Piso",
+        metros_cuadrados=85.0,
+        habitaciones=2,
+        banos=1,
+        planta=5,
+        ascensor=False,
+        exterior=False,
+    )
+    base_no_lift, _ = predictor.predict_base_price(sin_ascensor)
+    drawback_factors = predictor.explain_base_price(sin_ascensor, base_no_lift)
+    assert any(
+        ("Sin ascensor" in f.factor or "Orientación interior" in f.factor) and f.impacto_eur < 0
+        for f in drawback_factors
+    )
+
+
 def test_resolve_base_dir_falls_back_to_cwd_for_wheel_install(tmp_path: Path) -> None:
     fake_site_pkg = tmp_path / "venv" / "lib" / "python3.11" / "site-packages" / "tasador" / "config.py"
     fake_site_pkg.parent.mkdir(parents=True)
