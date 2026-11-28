@@ -49,6 +49,10 @@ COLUMN_ALIASES: dict[str, list[str]] = {
     "garaje": ["garaje", "has_parking", "is_parking_included_in_price"],
     "aire_acondicionado": ["aire_acondicionado", "has_ac"],
     "trastero": ["trastero", "has_storage_room"],
+    "urbanizacion": ["urbanizacion"],
+    "zonas_verdes": ["zonas_verdes", "has_green_zones"],
+    "piscina": ["piscina", "has_pool"],
+    "metros_parcela": ["metros_parcela", "sq_mt_allotment"],
     "necesita_reforma": ["necesita_reforma", "is_renewal_needed"],
     "obra_nueva": ["obra_nueva", "is_new_development"],
     "precio": ["precio", "buy_price", "price"],
@@ -59,6 +63,7 @@ KAGGLE_NEIGHBORHOOD_RE = re.compile(
 )
 
 MONOTONE_CONSTRAINTS: dict[str, int] = {
+    "cat__tipo_vivienda_Ático": 1,
     "num__metros_cuadrados": 1,
     "num__ascensor": 1,
     "num__exterior": 1,
@@ -66,6 +71,9 @@ MONOTONE_CONSTRAINTS: dict[str, int] = {
     "num__garaje": 1,
     "num__aire_acondicionado": 1,
     "num__trastero": 1,
+    "num__urbanizacion": 1,
+    "num__piscina": 1,
+    "num__metros_parcela": 1,
     "num__obra_nueva": 1,
     "num__necesita_reforma": -1,
     "num__sin_ascensor_planta_alta": -1,
@@ -211,8 +219,44 @@ def normalize_raw_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
     garaje_col = _find_column(work_df.columns, COLUMN_ALIASES["garaje"])
     ac_col = _find_column(work_df.columns, COLUMN_ALIASES["aire_acondicionado"])
     trastero_col = _find_column(work_df.columns, COLUMN_ALIASES["trastero"])
+    urbanizacion_col = _find_column(work_df.columns, COLUMN_ALIASES["urbanizacion"])
+    zonas_verdes_col = _find_column(work_df.columns, COLUMN_ALIASES["zonas_verdes"])
+    piscina_col = _find_column(work_df.columns, COLUMN_ALIASES["piscina"])
+    parcela_col = _find_column(work_df.columns, COLUMN_ALIASES["metros_parcela"])
     reforma_col = _find_column(work_df.columns, COLUMN_ALIASES["necesita_reforma"])
     obra_col = _find_column(work_df.columns, COLUMN_ALIASES["obra_nueva"])
+
+    is_chalet = tipo_series == "Casa o chalet"
+    planta_series = planta_series.where(~is_chalet, 0.0)
+    ascensor_series = ascensor_series.where(~is_chalet, False)
+    exterior_series = (
+        _parse_bool_series(work_df[exterior_col], default=True)
+        if exterior_col
+        else pd.Series(True, index=work_df.index)
+    )
+    exterior_series = exterior_series.where(~is_chalet, True)
+
+    piscina_series = (
+        _parse_bool_series(work_df[piscina_col], default=False)
+        if piscina_col
+        else pd.Series(False, index=work_df.index)
+    )
+    if urbanizacion_col:
+        urbanizacion_series = _parse_bool_series(work_df[urbanizacion_col], default=False)
+    else:
+        green_series = (
+            _parse_bool_series(work_df[zonas_verdes_col], default=False)
+            if zonas_verdes_col
+            else pd.Series(False, index=work_df.index)
+        )
+        urbanizacion_series = green_series | (piscina_series & (~is_chalet))
+
+    if parcela_col:
+        parcela_raw = pd.to_numeric(work_df[parcela_col], errors="coerce").fillna(0.0)
+        # Limpia ruido de scraping (1-4 plantas guardadas en sq_mt_allotment)
+        parcela_series = parcela_raw.where(is_chalet & (parcela_raw >= 25.0), 0.0).clip(0.0, 10000.0)
+    else:
+        parcela_series = pd.Series(0.0, index=work_df.index)
 
     df = pd.DataFrame(
         {
@@ -226,9 +270,7 @@ def normalize_raw_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
             else 1,
             "planta": planta_series,
             "ascensor": ascensor_series,
-            "exterior": _parse_bool_series(work_df[exterior_col], default=True)
-            if exterior_col
-            else True,
+            "exterior": exterior_series,
             "terraza": _parse_bool_series(work_df[terraza_col], default=False)
             if terraza_col
             else False,
@@ -241,6 +283,9 @@ def normalize_raw_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
             "trastero": _parse_bool_series(work_df[trastero_col], default=False)
             if trastero_col
             else False,
+            "urbanizacion": urbanizacion_series,
+            "piscina": piscina_series,
+            "metros_parcela": parcela_series,
             "necesita_reforma": _parse_bool_series(work_df[reforma_col], default=False)
             if reforma_col
             else False,
@@ -387,6 +432,9 @@ def _compute_grouped_importances(pipeline: Pipeline) -> list[dict[str, Any]]:
         "num__terraza": "Terraza",
         "num__aire_acondicionado": "Aire acondicionado",
         "num__trastero": "Trastero",
+        "num__urbanizacion": "Urbanización y piscina",
+        "num__piscina": "Urbanización y piscina",
+        "num__metros_parcela": "Parcela / jardín (chalets)",
     }
 
     totals: dict[str, float] = {}

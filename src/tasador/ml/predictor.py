@@ -57,6 +57,8 @@ class TabularPricePredictor:
         self._comparables_index: dict[str, Any] = {}
         self._municipalities: dict[str, dict[str, Any]] = {}
         self._muni_lookup: dict[str, str] = {}
+        self._anchor_piso_m2: float | None = None
+        self._anchor_chalet_m2: float | None = None
 
     def _load_municipalities(self) -> None:
         self._municipalities.clear()
@@ -112,6 +114,63 @@ class TabularPricePredictor:
             self._comparables_index = {}
 
         self._load_municipalities()
+        self._calibrate_hybrid_anchors()
+
+    def _calibrate_hybrid_anchors(self) -> None:
+        """Calcula el €/m² real del distrito ancla para piso y chalet estándar."""
+        if self._pipeline is None:
+            self._anchor_piso_m2 = None
+            self._anchor_chalet_m2 = None
+            return
+
+        anchor_rows = [
+            {
+                "municipio": "Madrid",
+                "barrio": _HYBRID_ANCHOR_DISTRICT,
+                "micro_barrio": None,
+                "tipo_vivienda": "Piso",
+                "metros_cuadrados": 90.0,
+                "habitaciones": 3,
+                "banos": 2,
+                "planta": 2,
+                "ascensor": True,
+                "exterior": True,
+                "terraza": False,
+                "garaje": False,
+                "aire_acondicionado": False,
+                "trastero": False,
+                "urbanizacion": False,
+                "piscina": False,
+                "metros_parcela": 0.0,
+                "necesita_reforma": False,
+                "obra_nueva": False,
+            },
+            {
+                "municipio": "Madrid",
+                "barrio": _HYBRID_ANCHOR_DISTRICT,
+                "micro_barrio": None,
+                "tipo_vivienda": "Casa o chalet",
+                "metros_cuadrados": 160.0,
+                "habitaciones": 4,
+                "banos": 2,
+                "planta": 0,
+                "ascensor": False,
+                "exterior": True,
+                "terraza": False,
+                "garaje": False,
+                "aire_acondicionado": False,
+                "trastero": False,
+                "urbanizacion": False,
+                "piscina": False,
+                "metros_parcela": 0.0,
+                "necesita_reforma": False,
+                "obra_nueva": False,
+            },
+        ]
+        preds = self._pipeline.predict(build_feature_dataframe(pd.DataFrame(anchor_rows)))
+        factor = self.market_update_factor
+        self._anchor_piso_m2 = max((float(preds[0]) * factor) / 90.0, 500.0)
+        self._anchor_chalet_m2 = max((float(preds[1]) * factor) / 160.0, 500.0)
 
     @property
     def is_loaded(self) -> bool:
@@ -184,7 +243,11 @@ class TabularPricePredictor:
 
         canon_muni = normalize_municipality_name(prop.municipio)
         medians = self._metadata.get("district_median_m2", {})
-        anchor_mediana = float(medians.get(_HYBRID_ANCHOR_DISTRICT, 5757))
+        fallback_anchor = float(medians.get(_HYBRID_ANCHOR_DISTRICT, 5757))
+        if prop.tipo_vivienda == "Casa o chalet":
+            anchor_mediana = self._anchor_chalet_m2 or fallback_anchor
+        else:
+            anchor_mediana = self._anchor_piso_m2 or fallback_anchor
 
         if canon_muni == "Madrid":
             canon_dist = normalize_district_name(prop.barrio)
@@ -311,25 +374,53 @@ class TabularPricePredictor:
         )
         scale = 1.0 if is_direct else float(ctx["ref_m2"]) / max(float(ctx["anchor_mediana_m2"]), 1.0)
 
+        is_chalet = prop.tipo_vivienda == "Casa o chalet"
         scenarios: list[tuple[str, dict[str, Any], bool]] = []
         if is_direct and prop.micro_barrio:
             scenarios.append((f"Barrio {prop.micro_barrio}", {"micro_barrio": None}, False))
-        if prop.tipo_vivienda != "Piso":
+        if prop.tipo_vivienda != "Piso" and not (not is_direct and is_chalet):
             scenarios.append((f"Tipología: {prop.tipo_vivienda}", {"tipo_vivienda": "Piso"}, False))
 
-        scenarios.append(
-            (
-                "Vivienda exterior" if prop.exterior else "Orientación interior",
-                {"exterior": not prop.exterior},
-                not prop.exterior,
+        if not is_chalet:
+            scenarios.append(
+                (
+                    "Vivienda exterior" if prop.exterior else "Orientación interior",
+                    {"exterior": not prop.exterior},
+                    not prop.exterior,
+                )
             )
-        )
-        if prop.planta >= 2 and prop.tipo_vivienda != "Casa o chalet":
+        if prop.planta >= 2 and not is_chalet:
             scenarios.append(
                 (
                     "Con ascensor" if prop.ascensor else f"Sin ascensor (planta {prop.planta})",
                     {"ascensor": not prop.ascensor},
                     not prop.ascensor,
+                )
+            )
+        if is_chalet and prop.metros_parcela > 0:
+            scenarios.append(
+                (
+                    f"Parcela ({int(round(prop.metros_parcela))} m²)",
+                    {"metros_parcela": 0.0},
+                    False,
+                )
+            )
+        if prop.urbanizacion and prop.piscina:
+            scenarios.append(
+                (
+                    "Urbanización con piscina",
+                    {"urbanizacion": False, "piscina": False},
+                    False,
+                )
+            )
+        elif prop.urbanizacion:
+            scenarios.append(("Urbanización", {"urbanizacion": False}, False))
+        elif prop.piscina:
+            scenarios.append(
+                (
+                    "Piscina privada" if is_chalet else "Piscina",
+                    {"piscina": False},
+                    False,
                 )
             )
         if prop.terraza:

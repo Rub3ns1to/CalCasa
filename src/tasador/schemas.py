@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class PropertyInput(BaseModel):
@@ -34,6 +34,33 @@ class PropertyInput(BaseModel):
     garaje: bool = Field(default=False, description="Incluye plaza de garaje")
     aire_acondicionado: bool = Field(default=False, description="Dispone de aire acondicionado")
     trastero: bool = Field(default=False, description="Incluye trastero")
+    urbanizacion: bool = Field(
+        default=False,
+        description="Vivienda en urbanización cerrada con zonas comunes",
+    )
+    piscina: bool = Field(
+        default=False,
+        description="Dispone de piscina comunitaria o privada",
+    )
+    metros_parcela: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=10000.0,
+        description="Superficie de parcela o jardín en m² (solo chalets)",
+    )
+
+    @model_validator(mode="after")
+    def enforce_property_type_rules(self) -> "PropertyInput":
+        """Aplica reglas de coherencia por tipología (chalet vs pisos) y extras."""
+        if self.tipo_vivienda == "Casa o chalet":
+            self.planta = 0
+            self.ascensor = False
+            self.exterior = True
+        else:
+            self.metros_parcela = 0.0
+            if not self.urbanizacion:
+                self.piscina = False
+        return self
 
     @field_validator("municipio")
     @classmethod

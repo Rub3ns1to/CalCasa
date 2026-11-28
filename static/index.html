@@ -259,11 +259,17 @@
                 </label>
                 <input id="metros_cuadrados" name="metros_cuadrados" type="number" min="15" max="1000" step="1" value="90" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
               </div>
-              <div>
+              <div id="planta-field-wrap">
                 <label for="planta" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
                   Planta (0 = bajo)
                 </label>
                 <input id="planta" name="planta" type="number" min="0" max="40" step="1" value="3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
+              </div>
+              <div id="parcela-field-wrap" class="hidden">
+                <label for="metros_parcela" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                  Parcela / jardín (m²)
+                </label>
+                <input id="metros_parcela" name="metros_parcela" type="number" min="0" max="10000" step="10" value="0" placeholder="Ej. 350" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
               </div>
               <div>
                 <label for="habitaciones" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
@@ -281,7 +287,7 @@
 
             <!-- Toggles booleanos -->
             <div>
-              <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
+              <span id="toggles-section-label" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
                 Equipamiento y orientación
               </span>
               <div class="grid grid-cols-2 gap-2.5">
@@ -307,6 +313,14 @@
                 </button>
                 <button type="button" data-toggle="trastero" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
                   <span>Trastero</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="urbanizacion" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Urbanización</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="piscina" aria-pressed="false" class="toggle-btn hidden flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span id="piscina-toggle-label">Piscina</span>
                   <span class="toggle-dot h-2 w-2 rounded-full"></span>
                 </button>
               </div>
@@ -711,6 +725,6 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261128-11"></script>
+  <script src="/static/js/app.js?v=20261128-12"></script>
 </body>
 </html>

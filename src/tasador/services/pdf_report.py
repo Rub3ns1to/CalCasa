@@ -417,11 +417,20 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
     pdf.set_text_color(*INK)
     pdf.cell(card_w - 8, 4.6, _truncate_to_width(pdf, ubicacion, card_w - 8.5))
 
+    is_chalet = prop.tipo_vivienda == "Casa o chalet"
+    fourth_kpi = (
+        (
+            "Parcela",
+            f"{prop.metros_parcela:.0f} m²" if prop.metros_parcela > 0 else "Sin indicar",
+        )
+        if is_chalet
+        else ("Planta", "Bajo" if prop.planta == 0 else f"{prop.planta}ª")
+    )
     kpis = [
         ("Superficie", f"{prop.metros_cuadrados:.0f} m²"),
         ("Habitaciones", str(prop.habitaciones)),
         ("Baños", str(prop.banos)),
-        ("Planta", "Bajo" if prop.planta == 0 else f"{prop.planta}ª"),
+        fourth_kpi,
     ]
     tile_w = 19.0
     tile_gap = 1.5
@@ -438,18 +447,20 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
         pdf.set_text_color(*PINE)
         pdf.cell(tile_w - 2, 4.4, pdf.txt(kval), align="C")
 
-    extras = [
-        lbl
-        for lbl, enabled in (
-            ("Ascensor", prop.ascensor),
-            ("Exterior", prop.exterior),
+    extra_flags: list[tuple[str, bool]] = []
+    if not is_chalet:
+        extra_flags.extend((("Ascensor", prop.ascensor), ("Exterior", prop.exterior)))
+    extra_flags.extend(
+        (
+            ("Urbanización", prop.urbanizacion),
+            ("Piscina", prop.piscina),
             ("Terraza", prop.terraza),
             ("Garaje", prop.garaje),
             ("Aire acond.", prop.aire_acondicionado),
             ("Trastero", prop.trastero),
         )
-        if enabled
-    ]
+    )
+    extras = [lbl for lbl, enabled in extra_flags if enabled]
     chip_x = 18.0
     chip_y = mid_y + 29.8
     max_chip_right = 14 + card_w - 4.0

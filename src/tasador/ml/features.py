@@ -46,6 +46,9 @@ NUMERIC_FEATURES: list[str] = [
     "garaje",
     "aire_acondicionado",
     "trastero",
+    "urbanizacion",
+    "piscina",
+    "metros_parcela",
     "necesita_reforma",
     "obra_nueva",
     "m2_por_habitacion",
@@ -104,12 +107,21 @@ def build_feature_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     else:
         out["tipo_vivienda"] = "Piso"
 
+    is_chalet = out["tipo_vivienda"] == "Casa o chalet"
+
     out["metros_cuadrados"] = pd.to_numeric(df["metros_cuadrados"], errors="raise").astype(float)
     out["habitaciones"] = pd.to_numeric(df["habitaciones"], errors="raise").astype(float)
     out["banos"] = pd.to_numeric(df["banos"], errors="raise").astype(float)
     out["planta"] = pd.to_numeric(df["planta"], errors="raise").astype(float)
 
-    optional_bools = {"aire_acondicionado", "trastero", "necesita_reforma", "obra_nueva"}
+    optional_bools = {
+        "aire_acondicionado",
+        "trastero",
+        "urbanizacion",
+        "piscina",
+        "necesita_reforma",
+        "obra_nueva",
+    }
     for bool_col in (
         "ascensor",
         "exterior",
@@ -117,6 +129,8 @@ def build_feature_dataframe(df: pd.DataFrame) -> pd.DataFrame:
         "garaje",
         "aire_acondicionado",
         "trastero",
+        "urbanizacion",
+        "piscina",
         "necesita_reforma",
         "obra_nueva",
     ):
@@ -127,8 +141,26 @@ def build_feature_dataframe(df: pd.DataFrame) -> pd.DataFrame:
         else:
             out[bool_col] = 1
 
+    if "metros_parcela" in df.columns:
+        out["metros_parcela"] = (
+            pd.to_numeric(df["metros_parcela"], errors="coerce")
+            .fillna(0.0)
+            .clip(0.0, 10000.0)
+            .astype(float)
+        )
+    else:
+        out["metros_parcela"] = 0.0
+
+    # Reglas estructurales de chalet y extras dependientes
+    out.loc[is_chalet, "planta"] = 0.0
+    out.loc[is_chalet, "ascensor"] = 0
+    out.loc[is_chalet, "exterior"] = 1
+    out.loc[~is_chalet, "metros_parcela"] = 0.0
+
     out["m2_por_habitacion"] = out["metros_cuadrados"] / np.maximum(out["habitaciones"], 1.0)
-    out["sin_ascensor_planta_alta"] = ((out["ascensor"] == 0) & (out["planta"] >= 3)).astype(int)
-    out["es_bajo"] = (out["planta"] == 0).astype(int)
+    out["sin_ascensor_planta_alta"] = (
+        (~is_chalet) & (out["ascensor"] == 0) & (out["planta"] >= 3)
+    ).astype(int)
+    out["es_bajo"] = ((~is_chalet) & (out["planta"] == 0)).astype(int)
 
     return out[ALL_MODEL_FEATURES]

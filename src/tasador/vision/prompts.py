@@ -24,9 +24,12 @@ No inventes detalles que no aparezcan en las imágenes."""
 
 def build_user_prompt(prop: PropertyInput) -> str:
     """Construye el prompt contextual con los datos declarados del inmueble."""
-    ascensor_txt = "con ascensor" if prop.ascensor else "sin ascensor"
-    orientacion_txt = "exterior" if prop.exterior else "interior"
+    is_chalet = prop.tipo_vivienda == "Casa o chalet"
     extras = []
+    if prop.urbanizacion:
+        extras.append("urbanización con zonas comunes")
+    if prop.piscina:
+        extras.append("piscina privada" if is_chalet and not prop.urbanizacion else "piscina")
     if prop.terraza:
         extras.append("terraza")
     if prop.garaje:
@@ -36,15 +39,29 @@ def build_user_prompt(prop: PropertyInput) -> str:
     if prop.trastero:
         extras.append("trastero")
     extras_txt = ", ".join(extras) if extras else "sin extras adicionales"
-    ubicacion = (
-        f"barrio de {prop.micro_barrio} (distrito de {prop.barrio}, Madrid)"
-        if prop.micro_barrio
-        else f"distrito de {prop.barrio} (Madrid)"
-    )
+
+    if prop.municipio != "Madrid":
+        ubicacion = f"municipio de {prop.municipio} (Comunidad de Madrid)"
+    elif prop.micro_barrio:
+        ubicacion = f"barrio de {prop.micro_barrio} (distrito de {prop.barrio}, Madrid)"
+    else:
+        ubicacion = f"distrito de {prop.barrio} (Madrid)"
+
+    if is_chalet:
+        parcela_txt = (
+            f"parcela de {prop.metros_parcela:.0f} m², "
+            if prop.metros_parcela > 0
+            else ""
+        )
+        detalle_estructural = f"{parcela_txt}{extras_txt}"
+    else:
+        ascensor_txt = "con ascensor" if prop.ascensor else "sin ascensor"
+        orientacion_txt = "exterior" if prop.exterior else "interior"
+        detalle_estructural = f"planta {prop.planta}, {ascensor_txt}, {orientacion_txt}, {extras_txt}"
 
     return (
         f"Evalúa estas fotografías de un inmueble ({prop.tipo_vivienda.lower()}) en el {ubicacion}: "
         f"{prop.metros_cuadrados:.0f} m², {prop.habitaciones} habitaciones, {prop.banos} baños, "
-        f"planta {prop.planta}, {ascensor_txt}, {orientacion_txt}, {extras_txt}. "
+        f"{detalle_estructural}. "
         "Devuelve estrictamente el JSON solicitado en español."
     )

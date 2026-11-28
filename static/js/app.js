@@ -10,6 +10,8 @@
       garaje: false,
       aire_acondicionado: false,
       trastero: false,
+      urbanizacion: false,
+      piscina: false,
     },
     photos: [], // [{ file, url }]
     districtsData: new Map(), // nombre -> { mediana_m2, barrios: [...] }
@@ -78,9 +80,14 @@
     selectedZoneDetail: document.getElementById("selected-zone-detail"),
     useDistrictAvgBtn: document.getElementById("use-district-avg-btn"),
     metros: document.getElementById("metros_cuadrados"),
+    plantaFieldWrap: document.getElementById("planta-field-wrap"),
     planta: document.getElementById("planta"),
+    parcelaFieldWrap: document.getElementById("parcela-field-wrap"),
+    metrosParcela: document.getElementById("metros_parcela"),
     habitaciones: document.getElementById("habitaciones"),
     banos: document.getElementById("banos"),
+    togglesSectionLabel: document.getElementById("toggles-section-label"),
+    piscinaToggleLabel: document.getElementById("piscina-toggle-label"),
     toggleBtns: document.querySelectorAll(".toggle-btn"),
     dropZone: document.getElementById("drop-zone"),
     photoInput: document.getElementById("photo-input"),
@@ -272,6 +279,72 @@
     }
 
     renderVisionBadge(byok);
+  }
+
+  const URBAN_CORE_NO_URB_DISTRICTS = new Set(["Centro", "Chamberí"]);
+  const SALAMANCA_HISTORIC_BARRIOS = new Set(["Recoletos", "Goya", "Castellana", "Lista"]);
+
+  function isZoneSupportingUrbanizacion() {
+    const muni = state.location.municipio || "Madrid";
+    if (muni !== "Madrid") return true;
+    const dist = state.location.distrito || "";
+    const micro = state.location.micro_barrio || "";
+    if (URBAN_CORE_NO_URB_DISTRICTS.has(dist)) return false;
+    if (dist === "Salamanca" && (!micro || SALAMANCA_HISTORIC_BARRIOS.has(micro))) {
+      return false;
+    }
+    return true;
+  }
+
+  function syncContextualFormFields() {
+    const isChalet = els.tipoVivienda?.value === "Casa o chalet";
+    const allowUrbanizacion = isZoneSupportingUrbanizacion() || isChalet;
+
+    if (els.plantaFieldWrap) {
+      els.plantaFieldWrap.classList.toggle("hidden", isChalet);
+    }
+    if (els.planta) {
+      els.planta.required = !isChalet;
+    }
+    if (els.parcelaFieldWrap) {
+      els.parcelaFieldWrap.classList.toggle("hidden", !isChalet);
+    }
+    if (!isChalet && els.metrosParcela) {
+      els.metrosParcela.value = "0";
+    }
+
+    if (!allowUrbanizacion) {
+      state.toggles.urbanizacion = false;
+    }
+    const showPoolToggle = Boolean(state.toggles.urbanizacion || isChalet);
+    if (!showPoolToggle) {
+      state.toggles.piscina = false;
+    }
+
+    els.toggleBtns.forEach((btn) => {
+      const key = btn.dataset.toggle;
+      let visible = true;
+      if (key === "ascensor" || key === "exterior") {
+        visible = !isChalet;
+      } else if (key === "urbanizacion") {
+        visible = allowUrbanizacion;
+      } else if (key === "piscina") {
+        visible = showPoolToggle;
+      }
+      btn.classList.toggle("hidden", !visible);
+    });
+
+    if (els.togglesSectionLabel) {
+      els.togglesSectionLabel.textContent = isChalet
+        ? "Equipamiento"
+        : "Equipamiento y orientación";
+    }
+    if (els.piscinaToggleLabel) {
+      els.piscinaToggleLabel.textContent =
+        isChalet && !state.toggles.urbanizacion ? "Piscina privada" : "Piscina";
+    }
+
+    renderToggles();
   }
 
   function renderToggles() {
@@ -815,6 +888,7 @@
     }
 
     updateSelectedZoneUI();
+    syncContextualFormFields();
     renderMapLayers({ fitToFocus: Boolean(focusDistrict && !flyTo && cleanMuni === "Madrid") });
     updateMapPin(openPinTooltip);
 
@@ -1288,8 +1362,11 @@
       locationSnapshot.address,
       p.tipo_vivienda,
       p.metros_cuadrados,
+      p.metros_parcela || 0,
       p.habitaciones,
       p.planta,
+      Boolean(p.urbanizacion),
+      Boolean(p.piscina),
       v.precio_ajustado,
     ]);
 
@@ -1312,6 +1389,7 @@
 
     if (els.tipoVivienda) els.tipoVivienda.value = p.tipo_vivienda;
     if (els.metros) els.metros.value = p.metros_cuadrados;
+    if (els.metrosParcela) els.metrosParcela.value = p.metros_parcela || 0;
     if (els.habitaciones) els.habitaciones.value = p.habitaciones;
     if (els.banos) els.banos.value = p.banos;
     if (els.planta) els.planta.value = p.planta;
@@ -1319,7 +1397,7 @@
     Object.keys(state.toggles).forEach((key) => {
       state.toggles[key] = Boolean(p[key]);
     });
-    renderToggles();
+    syncContextualFormFields();
 
     const savedLoc = entry.location || null;
     const municipio = (savedLoc && savedLoc.municipio) || p.municipio || "Madrid";
@@ -1360,6 +1438,7 @@
         focusMunicipalityOnMap(municipio);
       }
     }
+    syncContextualFormFields();
 
     renderAppraisalResult(entry.appraisal, { recordHistory: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1474,14 +1553,22 @@
     }
 
     const pMuni = p.municipio || "Madrid";
-    const ascTxt = p.ascensor ? "con ascensor" : "sin ascensor";
     const ubicacionTxt =
       pMuni === "Madrid"
         ? p.micro_barrio
           ? `${p.micro_barrio} (${p.barrio})`
           : p.barrio
         : `${pMuni} (C. de Madrid)`;
-    els.propertySummary.textContent = `${p.tipo_vivienda} · ${ubicacionTxt} · ${p.metros_cuadrados} m² · ${p.habitaciones} hab · Planta ${p.planta} (${ascTxt})`;
+    if (p.tipo_vivienda === "Casa o chalet") {
+      const parcelaTxt =
+        p.metros_parcela && Number(p.metros_parcela) > 0
+          ? ` · Parcela ${Math.round(Number(p.metros_parcela))} m²`
+          : "";
+      els.propertySummary.textContent = `${p.tipo_vivienda} · ${ubicacionTxt} · ${p.metros_cuadrados} m²${parcelaTxt} · ${p.habitaciones} hab`;
+    } else {
+      const ascTxt = p.ascensor ? "con ascensor" : "sin ascensor";
+      els.propertySummary.textContent = `${p.tipo_vivienda} · ${ubicacionTxt} · ${p.metros_cuadrados} m² · ${p.habitaciones} hab · Planta ${p.planta} (${ascTxt})`;
+    }
 
     if (els.confidencePill) {
       const confMap = {
@@ -1745,7 +1832,7 @@
   }
 
   async function initApp() {
-    renderToggles();
+    syncContextualFormFields();
     state.history = loadHistory();
     renderHistory();
     initMap();
@@ -2016,11 +2103,17 @@
     });
   }
 
+  if (els.tipoVivienda) {
+    els.tipoVivienda.addEventListener("change", () => {
+      syncContextualFormFields();
+    });
+  }
+
   els.toggleBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.toggle;
       state.toggles[key] = !state.toggles[key];
-      renderToggles();
+      syncContextualFormFields();
     });
   });
 
@@ -2087,6 +2180,12 @@
       return;
     }
 
+    const isChalet = els.tipoVivienda.value === "Casa o chalet";
+    const allowUrb = isZoneSupportingUrbanizacion() || isChalet;
+    const urbanizacionVal = allowUrb && Boolean(state.toggles.urbanizacion);
+    const piscinaVal = (urbanizacionVal || isChalet) && Boolean(state.toggles.piscina);
+    const parcelaVal = isChalet ? String(els.metrosParcela?.value || "0") : "0";
+
     const formData = new FormData();
     formData.append("municipio", els.municipio ? els.municipio.value || "Madrid" : "Madrid");
     formData.append("barrio", els.barrio.value);
@@ -2097,13 +2196,16 @@
     formData.append("metros_cuadrados", els.metros.value);
     formData.append("habitaciones", els.habitaciones.value);
     formData.append("banos", els.banos.value);
-    formData.append("planta", els.planta.value);
-    formData.append("ascensor", String(state.toggles.ascensor));
-    formData.append("exterior", String(state.toggles.exterior));
+    formData.append("planta", isChalet ? "0" : els.planta.value || "0");
+    formData.append("ascensor", isChalet ? "false" : String(state.toggles.ascensor));
+    formData.append("exterior", isChalet ? "true" : String(state.toggles.exterior));
     formData.append("terraza", String(state.toggles.terraza));
     formData.append("garaje", String(state.toggles.garaje));
     formData.append("aire_acondicionado", String(state.toggles.aire_acondicionado));
     formData.append("trastero", String(state.toggles.trastero));
+    formData.append("urbanizacion", String(urbanizacionVal));
+    formData.append("piscina", String(piscinaVal));
+    formData.append("metros_parcela", parcelaVal);
     state.photos.forEach((item) => {
       formData.append("fotos", item.file, item.file.name);
     });

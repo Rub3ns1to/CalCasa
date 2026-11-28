@@ -221,6 +221,7 @@ def test_positive_amenities_never_reduce_price() -> None:
         "trastero",
         "ascensor",
         "exterior",
+        "urbanizacion",
     )
     for base_prop in cases:
         price_without, _ = predictor.predict_base_price(base_prop)
@@ -231,6 +232,14 @@ def test_positive_amenities_never_reduce_price() -> None:
                 f"{field} redujo el precio en {base_prop.micro_barrio}: "
                 f"{price_with} < {price_without}"
             )
+        with_urb = base_prop.model_copy(update={"urbanizacion": True, "piscina": False})
+        p_urb, _ = predictor.predict_base_price(with_urb)
+        with_urb_pool = with_urb.model_copy(update={"piscina": True})
+        p_urb_pool, _ = predictor.predict_base_price(with_urb_pool)
+        assert p_urb_pool >= p_urb - 1e-6, (
+            f"piscina en urbanización redujo el precio en {base_prop.micro_barrio}: "
+            f"{p_urb_pool} < {p_urb}"
+        )
 
 
 def test_find_comparables_aligns_with_renovated_visual_score() -> None:
@@ -355,6 +364,97 @@ def test_comunidad_madrid_hybrid_valuation_and_neighbors() -> None:
     rivas_factors = predictor.explain_base_price(rivas, p_rivas)
     assert rivas_factors
     assert all(f.impacto_eur > 0 for f in rivas_factors)
+
+
+def test_chalet_invariants_plot_monotonicity_and_rivas_anchor_calibration() -> None:
+    predictor = _load_predictor()
+
+    # En Piso: metros_parcela se fuerza a 0 y piscina sin urbanizacion se fuerza a False
+    piso = PropertyInput(
+        municipio="Madrid",
+        barrio="Salamanca",
+        micro_barrio="Recoletos",
+        tipo_vivienda="Piso",
+        metros_cuadrados=90.0,
+        habitaciones=3,
+        banos=2,
+        planta=3,
+        ascensor=True,
+        exterior=True,
+        urbanizacion=False,
+        piscina=True,
+        metros_parcela=400.0,
+    )
+    assert piso.metros_parcela == 0.0
+    assert piso.piscina is False
+
+    # En Casa o chalet: planta=0, ascensor=False, exterior=True fijos y sin impactos de orientacion/ascensor
+    chalet_a = PropertyInput(
+        municipio="Valdemaqueda",
+        barrio="Valdemaqueda",
+        tipo_vivienda="Casa o chalet",
+        metros_cuadrados=168.0,
+        habitaciones=5,
+        banos=2,
+        planta=4,
+        ascensor=True,
+        exterior=False,
+        garaje=True,
+        trastero=True,
+        metros_parcela=0.0,
+    )
+    chalet_b = chalet_a.model_copy(update={"planta": 0, "ascensor": False, "exterior": True})
+    assert chalet_a.planta == 0
+    assert chalet_a.ascensor is False
+    assert chalet_a.exterior is True
+
+    pa, _ = predictor.predict_base_price(chalet_a)
+    pb, _ = predictor.predict_base_price(chalet_b)
+    assert abs(pa - pb) < 1e-6
+
+    factors_chalet = predictor.explain_base_price(chalet_a, pa)
+    factor_labels = [f.factor for f in factors_chalet]
+    assert not any("exterior" in lbl.lower() or "interior" in lbl.lower() or "ascensor" in lbl.lower() for lbl in factor_labels)
+
+    p_250, _ = predictor.predict_base_price(chalet_a.model_copy(update={"metros_parcela": 250.0}))
+    p_600, _ = predictor.predict_base_price(chalet_a.model_copy(update={"metros_parcela": 600.0}))
+    assert p_600 >= p_250 >= pa - 1e-6
+
+    # Calibracion del ancla hibrida en Rivas-Vaciamadrid
+    rivas_std = PropertyInput(
+        municipio="Rivas-Vaciamadrid",
+        barrio="Rivas-Vaciamadrid",
+        tipo_vivienda="Piso",
+        metros_cuadrados=90.0,
+        habitaciones=3,
+        banos=2,
+        planta=2,
+        ascensor=True,
+        exterior=True,
+    )
+    p_rivas_std, _ = predictor.predict_base_price(rivas_std)
+    expected_rivas = 90.0 * 3350.0
+    assert abs(p_rivas_std - expected_rivas) / expected_rivas <= 0.03
+
+    rivas_144 = PropertyInput(
+        municipio="Rivas-Vaciamadrid",
+        barrio="Rivas-Vaciamadrid",
+        tipo_vivienda="Piso",
+        metros_cuadrados=144.0,
+        habitaciones=4,
+        banos=2,
+        planta=1,
+        ascensor=True,
+        exterior=True,
+        terraza=True,
+        garaje=True,
+        aire_acondicionado=True,
+        trastero=True,
+        urbanizacion=True,
+        piscina=True,
+    )
+    p_rivas_144, _ = predictor.predict_base_price(rivas_144)
+    assert p_rivas_144 >= 480000.0
 
 
 def test_resolve_base_dir_falls_back_to_cwd_for_wheel_install(tmp_path: Path) -> None:

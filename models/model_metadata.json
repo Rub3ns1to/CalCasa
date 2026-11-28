@@ -3,7 +3,7 @@
   "dataset_source": "houses_Madrid.csv",
   "dataset_year_note": "Dataset Kaggle Madrid (21,551 viviendas) actualizado con factor de mercado ×1.50",
   "market_update_factor": 1.5,
-  "trained_at_utc": "2026-11-28T18:38:14.179673+00:00",
+  "trained_at_utc": "2026-11-28T20:30:11.338644+00:00",
   "total_rows": 21551,
   "training_rows": 17240,
   "test_rows": 4311,
@@ -23,6 +23,9 @@
     "garaje",
     "aire_acondicionado",
     "trastero",
+    "urbanizacion",
+    "piscina",
+    "metros_parcela",
     "necesita_reforma",
     "obra_nueva",
     "m2_por_habitacion",
@@ -30,75 +33,83 @@
     "es_bajo"
   ],
   "metrics": {
-    "test_r2": 0.9082,
-    "test_mae_eur": 98436.07,
-    "test_rmse_eur": 204915.07,
-    "test_mape_pct": 15.06,
-    "test_medape_pct": 11.22,
-    "cv5_r2": 0.9112,
-    "cv5_mape_pct": 15.13
+    "test_r2": 0.9134,
+    "test_mae_eur": 96515.64,
+    "test_rmse_eur": 199040.25,
+    "test_mape_pct": 14.86,
+    "test_medape_pct": 11.31,
+    "cv5_r2": 0.9127,
+    "cv5_mape_pct": 14.94
   },
   "benchmark": [
     {
       "modelo": "Ridge (Baseline)",
-      "r2": -3.5777,
-      "mae_eur": 157018.85,
-      "rmse_eur": 1447394.15,
-      "mape_pct": 19.51,
-      "medape_pct": 14.2
+      "r2": -3.2584,
+      "mae_eur": 155455.21,
+      "rmse_eur": 1396008.54,
+      "mape_pct": 19.34,
+      "medape_pct": 14.11
     },
     {
       "modelo": "HistGradientBoosting",
-      "r2": 0.9084,
-      "mae_eur": 98143.45,
-      "rmse_eur": 204786.58,
-      "mape_pct": 14.58,
-      "medape_pct": 11.11
+      "r2": 0.9127,
+      "mae_eur": 96055.04,
+      "rmse_eur": 199922.79,
+      "mape_pct": 14.36,
+      "medape_pct": 10.78
     },
     {
       "modelo": "XGBoost (Seleccionado)",
-      "r2": 0.9082,
-      "mae_eur": 98436.07,
-      "rmse_eur": 204915.07,
-      "mape_pct": 15.06,
-      "medape_pct": 11.22
+      "r2": 0.9134,
+      "mae_eur": 96515.64,
+      "rmse_eur": 199040.25,
+      "mape_pct": 14.86,
+      "medape_pct": 11.31
     }
   ],
   "feature_importances": [
     {
       "grupo": "Ubicación (Distrito y Barrio)",
-      "importancia_pct": 64.7
+      "importancia_pct": 63.2
     },
     {
       "grupo": "Superficie y distribución",
-      "importancia_pct": 15.3
+      "importancia_pct": 17.4
     },
     {
       "grupo": "Planta y ascensor",
-      "importancia_pct": 13.0
+      "importancia_pct": 13.2
     },
     {
       "grupo": "Baños",
-      "importancia_pct": 5.3
+      "importancia_pct": 4.0
     },
     {
       "grupo": "Tipo de vivienda",
-      "importancia_pct": 0.7
+      "importancia_pct": 0.6
+    },
+    {
+      "grupo": "Urbanización y piscina",
+      "importancia_pct": 0.5
     },
     {
       "grupo": "Estado / Obra nueva",
       "importancia_pct": 0.4
     },
     {
-      "grupo": "Garaje",
-      "importancia_pct": 0.2
-    },
-    {
       "grupo": "Aire acondicionado",
       "importancia_pct": 0.2
     },
     {
+      "grupo": "Parcela / jardín (chalets)",
+      "importancia_pct": 0.2
+    },
+    {
       "grupo": "Orientación exterior",
+      "importancia_pct": 0.1
+    },
+    {
+      "grupo": "Garaje",
       "importancia_pct": 0.1
     },
     {

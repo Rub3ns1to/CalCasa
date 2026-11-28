@@ -285,3 +285,72 @@ def test_pdf_report_comunidad_madrid_municipality_with_neighbors_single_page() -
     assert b"/URI" not in pdf_bytes
     assert b"/Annot" not in pdf_bytes
     assert b"onrender.com" not in pdf_bytes
+
+
+def test_pdf_report_chalet_valdemaqueda_with_plot_and_pool_single_page() -> None:
+    appraisal = AppraisalResponse(
+        propiedad=PropertyInput(
+            municipio="Valdemaqueda",
+            barrio="Valdemaqueda",
+            tipo_vivienda="Casa o chalet",
+            metros_cuadrados=168.0,
+            metros_parcela=500.0,
+            habitaciones=5,
+            banos=2,
+            urbanizacion=True,
+            piscina=True,
+            terraza=True,
+            garaje=True,
+            trastero=True,
+        ),
+        valoracion=ValuationBreakdown(
+            precio_base=275000,
+            precio_m2_base=1637,
+            score_visual_ponderado=7.5,
+            ajuste_visual_pct=6.67,
+            ajuste_visual_eur=18500,
+            precio_ajustado=293500,
+            rango_min=257000,
+            rango_max=330000,
+            precio_m2_estimado=1747,
+            precio_m2_rango_min=1530,
+            precio_m2_rango_max=1964,
+            banda_incertidumbre_pct=12.5,
+            mediana_barrio_m2=1450,
+            comparativa_barrio_pct=20.5,
+            factor_actualizacion_mercado=1.50,
+            nivel_confianza="orientativa",
+            modo_estimacion="hibrido_municipal",
+            nota_cobertura="Estimación orientativa para Valdemaqueda (Sierra Oeste).",
+            factores_precio_base=[
+                TabularFactor(factor="Parcela (500 m²)", impacto_eur=19500, impacto_pct=7.6),
+                TabularFactor(factor="Urbanización con piscina", impacto_eur=14000, impacto_pct=5.4),
+                TabularFactor(factor="Plaza de garaje", impacto_eur=12000, impacto_pct=4.6),
+            ],
+        ),
+        analisis_visual=VisionAssessment(
+            reforma=8,
+            luminosidad=8,
+            calidades=7,
+            estado_general="Reformado",
+            puntos_fuertes=["Parcela ajardinada con piscina", "Salón amplio luminoso"],
+            puntos_mejora=["Renovar pérgola exterior"],
+            justificacion="Chalet independiente en buen estado con parcela y piscina en Valdemaqueda.",
+            mode="demo",
+            model_used="heuristica-local-pillow",
+        ),
+        fotos_analizadas=4,
+        modelo_tabular={"r2_test": 0.9134, "mape_test_pct": 14.86, "registros_totales": 21551},
+        comparables=[],
+        municipios_vecinos=[
+            NeighborMunicipality(municipio="Robledo de Chavela", comarca="Sierra Oeste", mediana_m2=1420, distancia_km=6.4, diferencia_pct=-2.1),
+            NeighborMunicipality(municipio="Santa María de la Alameda", comarca="Sierra Oeste", mediana_m2=1480, distancia_km=8.1, diferencia_pct=2.1),
+        ],
+    )
+    pdf_bytes = generate_appraisal_pdf(appraisal)
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 5000
+    assert pdf_bytes.count(b"/Type /Page") - pdf_bytes.count(b"/Type /Pages") == 1
+    assert b"/URI" not in pdf_bytes
+    assert b"/Annot" not in pdf_bytes
+    assert b"onrender.com" not in pdf_bytes

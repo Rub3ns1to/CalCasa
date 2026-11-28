@@ -180,6 +180,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         garaje: bool = Form(False),
         aire_acondicionado: bool = Form(False),
         trastero: bool = Form(False),
+        urbanizacion: bool = Form(False),
+        piscina: bool = Form(False),
+        metros_parcela: float = Form(0.0),
         fotos: list[UploadFile] = File(...),
         x_vision_api_key: str | None = Header(default=None, alias="X-Vision-Api-Key"),
         x_vision_provider: str = Header(default="auto", alias="X-Vision-Provider"),
@@ -201,6 +204,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                 garaje=garaje,
                 aire_acondicionado=aire_acondicionado,
                 trastero=trastero,
+                urbanizacion=urbanizacion,
+                piscina=piscina,
+                metros_parcela=metros_parcela,
             )
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=exc.errors()) from exc
