@@ -1,7 +1,8 @@
-"""Descarga, reproyecta, simplifica y valida los límites GeoJSON de Madrid capital."""
+"""Descarga, reproyecta, simplifica y valida los límites GeoJSON de la Comunidad de Madrid."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import re
@@ -16,11 +17,22 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE_DIR / "src"))
 
 from tasador.ml.features import normalize_district_name  # noqa: E402
+from tasador.ml.madrid_region import (  # noqa: E402
+    MUNICIPALITY_CATALOG,
+    format_ine_municipality_name,
+    infer_municipality_profile,
+    norm_key,
+)
 
 DISTRICTS_URL = (
     "https://raw.githubusercontent.com/codeforgermany/click_that_hood/main/public/data/madrid-districts.geojson"
 )
 BARRIOS_URL = "https://raw.githubusercontent.com/ribanezu/ribanezu.github.io/main/barrios.geojson"
+MUNICIPIOS_URLS = (
+    "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/georef-spain-municipio/exports/geojson?where=prov_code%3D%2228%22",
+    "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/georef-spain-municipio/exports/geojson?refine=prov_code%3A%2228%22",
+    "https://raw.githubusercontent.com/codeforspain/ds-limites-administrativos/master/data/municipios.geojson",
+)
 
 BARRIO_ALIASES: dict[str, str] = {
     "corralejos": "Campo de las Naciones-Corralejos",
@@ -282,6 +294,166 @@ def _clean_district(raw_name: str) -> str:
     return normalize_district_name(compact)
 
 
+def _first_str(val: Any) -> str:
+    if isinstance(val, list):
+        return str(val[0]).strip() if val else ""
+    if val is None:
+        return ""
+    return str(val).strip()
+
+
+def build_municipios_geojson(output_dir: Path | None = None) -> Path:
+    """Descarga y simplifica los 179 municipios oficiales de la Comunidad de Madrid."""
+    meta_path = BASE_DIR / "models" / "model_metadata.json"
+    madrid_mediana_m2 = 5400
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        dist_meds = list((meta.get("district_median_m2") or {}).values())
+        if dist_meds:
+            dist_meds_sorted = sorted(float(v) for v in dist_meds)
+            madrid_mediana_m2 = int(round(dist_meds_sorted[len(dist_meds_sorted) // 2]))
+
+    target_dir = output_dir or (BASE_DIR / "static" / "geo")
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_features: list[dict[str, Any]] = []
+    last_error: Exception | None = None
+    with httpx.Client(
+        timeout=35.0,
+        follow_redirects=True,
+        headers={"User-Agent": "CalCasa/1.0"},
+    ) as client:
+        for url in MUNICIPIOS_URLS:
+            try:
+                res = client.get(url)
+                res.raise_for_status()
+                payload = res.json()
+                feats = payload.get("features", [])
+                madrid_only = []
+                for feat in feats:
+                    props = feat.get("properties") or {}
+                    prov_code = _first_str(
+                        props.get("prov_code")
+                        or props.get("cpro")
+                        or props.get("CODPROV")
+                        or props.get("provincia_codigo")
+                    )
+                    ine = _first_str(
+                        props.get("mun_code")
+                        or props.get("NATCODE")
+                        or props.get("CODIGOINE")
+                        or props.get("cod_mun")
+                    )
+                    if ine.startswith("28") or (not ine and prov_code == "28"):
+                        madrid_only.append(feat)
+                if len(madrid_only) >= 175:
+                    raw_features = madrid_only
+                    break
+            except Exception as exc:
+                last_error = exc
+                continue
+
+    if not raw_features:
+        raise RuntimeError(
+            f"No se pudieron descargar los 179 municipios de Madrid: {last_error}"
+        )
+
+    parsed_geoms: list[dict[str, Any]] = []
+    known_centroids: dict[str, tuple[float, float]] = {}
+    catalog_keys = {norm_key(k): k for k in MUNICIPALITY_CATALOG}
+
+    for feat in raw_features:
+        props = feat.get("properties") or {}
+        raw_name = _first_str(
+            props.get("mun_name")
+            or props.get("name")
+            or props.get("NAMEUNIT")
+            or props.get("nombre")
+        )
+        if not raw_name:
+            continue
+        formatted = format_ine_municipality_name(raw_name)
+        canonical = catalog_keys.get(norm_key(formatted), formatted)
+        ine_code = _first_str(
+            props.get("mun_code")
+            or props.get("cod_mun")
+            or props.get("CODIGOINE")
+            or props.get("NATCODE")
+        )
+        geom = transform_geometry(feat["geometry"], epsilon=0.00055, utm30n=False)
+        bbox, centroid = compute_bbox_and_centroid(geom)
+        parsed_geoms.append(
+            {
+                "municipio": canonical,
+                "ine_code": ine_code,
+                "bbox": bbox,
+                "centroid": centroid,
+                "geometry": geom,
+            }
+        )
+        if canonical in MUNICIPALITY_CATALOG:
+            known_centroids[canonical] = (float(centroid[0]), float(centroid[1]))
+
+    muni_features: list[dict[str, Any]] = []
+    for item in parsed_geoms:
+        profile = infer_municipality_profile(
+            name=item["municipio"],
+            centroid_lat=float(item["centroid"][0]),
+            centroid_lon=float(item["centroid"][1]),
+            known_centroids=known_centroids,
+        )
+        mediana_m2 = madrid_mediana_m2 if item["municipio"] == "Madrid" else profile["mediana_m2"]
+        muni_features.append(
+            {
+                "type": "Feature",
+                "properties": {
+                    "municipio": item["municipio"],
+                    "ine_code": item["ine_code"],
+                    "comarca": profile["comarca"],
+                    "mediana_m2": mediana_m2,
+                    "confianza": profile["confianza"],
+                    "centroid": item["centroid"],
+                    "bbox": item["bbox"],
+                },
+                "geometry": item["geometry"],
+            }
+        )
+
+    muni_features.sort(key=lambda f: f["properties"]["municipio"])
+    assert len(muni_features) == 179, f"Esperados 179 municipios, obtenidos {len(muni_features)}"
+
+    municipios_path = target_dir / "madrid_municipios.geojson"
+    municipios_path.write_text(
+        json.dumps({"type": "FeatureCollection", "features": muni_features}, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+    def _find_muni(lat: float, lon: float) -> str | None:
+        for feat in muni_features:
+            if _point_in_geometry(lat, lon, feat["geometry"]):
+                return feat["properties"]["municipio"]
+        return None
+
+    checks = {
+        "Madrid": (40.4168, -3.7038),
+        "Rivas-Vaciamadrid": (40.3522, -3.5419),
+        "Valdemaqueda": (40.5114, -4.2962),
+        "Pozuelo de Alarcón": (40.4352, -3.8134),
+        "Alcalá de Henares": (40.4819, -3.3635),
+        "Aranjuez": (40.0311, -3.6025),
+        "Buitrago del Lozoya": (40.9949, -3.6352),
+    }
+    for expected, (lat, lon) in checks.items():
+        got = _find_muni(lat, lon)
+        assert got == expected, f"PIP municipio unexpected para {expected}: {got}"
+
+    print(
+        f"GeoJSON municipios OK -> {municipios_path.name}: {len(muni_features)} municipios "
+        f"({municipios_path.stat().st_size // 1024} KB)"
+    )
+    return municipios_path
+
+
 def build_geojson_assets(output_dir: Path | None = None) -> tuple[Path, Path]:
     """Descarga y construye los GeoJSON ligeros de distritos y barrios de Madrid."""
     meta_path = BASE_DIR / "models" / "model_metadata.json"
@@ -387,4 +559,15 @@ def build_geojson_assets(output_dir: Path | None = None) -> tuple[Path, Path]:
 
 
 if __name__ == "__main__":
-    build_geojson_assets()
+    parser = argparse.ArgumentParser(description="Genera los GeoJSON de la Comunidad de Madrid.")
+    parser.add_argument(
+        "--only-municipios",
+        action="store_true",
+        help="Genera únicamente madrid_municipios.geojson (179 municipios).",
+    )
+    args = parser.parse_args()
+    if args.only_municipios:
+        build_municipios_geojson()
+    else:
+        build_geojson_assets()
+        build_municipios_geojson()

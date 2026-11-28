@@ -55,10 +55,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(
-        title="CalCasa · Tasador Inmobiliario Multimodal (Madrid)",
+        title="CalCasa · Tasador Inmobiliario Multimodal (Comunidad de Madrid)",
         description=(
-            "Estimación del valor de viviendas combinando Machine Learning tabular (XGBoost) "
-            "con auditoría visual multimodal vía OpenRouter."
+            "Estimación del valor de viviendas en toda la Comunidad de Madrid combinando "
+            "Machine Learning tabular (XGBoost), calibración municipal y auditoría visual multimodal."
         ),
         version=__version__,
         lifespan=lifespan,
@@ -110,6 +110,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         cfg: Settings = request.app.state.settings
         return {
             "districts": predictor.get_available_districts(),
+            "municipalities": predictor.get_available_municipalities(),
             "property_types": PROPERTY_TYPES,
             "model": predictor.get_metadata(),
             "limits": {
@@ -165,6 +166,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     @app.post("/api/appraise", response_model=AppraisalResponse)
     async def appraise_property(
         request: Request,
+        municipio: str = Form("Madrid"),
         barrio: str = Form(...),
         micro_barrio: str | None = Form(None),
         tipo_vivienda: str = Form("Piso"),
@@ -185,6 +187,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     ) -> AppraisalResponse:
         try:
             prop = PropertyInput(
+                municipio=municipio,
                 barrio=barrio,
                 micro_barrio=micro_barrio,
                 tipo_vivienda=tipo_vivienda,
@@ -226,7 +229,14 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     @app.post("/api/report/pdf")
     async def export_appraisal_pdf(appraisal: AppraisalResponse) -> Response:
         pdf_bytes = generate_appraisal_pdf(appraisal)
-        zone = appraisal.propiedad.micro_barrio or appraisal.propiedad.barrio
+        zone = (
+            appraisal.propiedad.micro_barrio
+            or (
+                appraisal.propiedad.barrio
+                if appraisal.propiedad.municipio == "Madrid"
+                else appraisal.propiedad.municipio
+            )
+        )
         ascii_zone = unicodedata.normalize("NFKD", zone).encode("ascii", "ignore").decode("ascii")
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", ascii_zone).strip("_").lower() or "madrid"
         filename = f"calcasa_{slug}_{int(appraisal.propiedad.metros_cuadrados)}m2.pdf"

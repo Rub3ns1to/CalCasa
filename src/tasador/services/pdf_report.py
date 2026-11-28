@@ -260,11 +260,12 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
     title_w = pdf.get_string_width(title_txt)
     pdf.cell(title_w + 1, 7.0, title_txt)
 
+    header_badge = "MADRID" if prop.municipio == "Madrid" else "C. DE MADRID"
     _draw_pill(
         pdf,
         33.5 + title_w + 3.0,
         6.1,
-        "MADRID",
+        header_badge,
         fill=FERN,
         text_color=WHITE,
         font_size=6.4,
@@ -302,7 +303,11 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
 
     if val.comparativa_barrio_pct is not None and val.mediana_barrio_m2:
         sign_c = "+" if val.comparativa_barrio_pct >= 0 else ""
-        ref_zone = prop.micro_barrio or prop.barrio
+        ref_zone = (
+            prop.micro_barrio or prop.barrio
+            if prop.municipio == "Madrid"
+            else prop.municipio
+        )
         pdf.set_font(ff, "B", 6.9)
         comp_raw = (
             f"{sign_c}{val.comparativa_barrio_pct}% vs mediana {ref_zone} "
@@ -403,7 +408,10 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
         height=4.8,
     )
 
-    ubicacion = f"{prop.micro_barrio} · {prop.barrio}" if prop.micro_barrio else prop.barrio
+    if prop.municipio == "Madrid":
+        ubicacion = f"{prop.micro_barrio} · {prop.barrio}" if prop.micro_barrio else prop.barrio
+    else:
+        ubicacion = f"{prop.municipio} · Comunidad de Madrid"
     pdf.set_xy(18, mid_y + 10.2)
     pdf.set_font(ff, "B", 9.0)
     pdf.set_text_color(*INK)
@@ -524,7 +532,8 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
     # 4. Auditoría visual (sin exponer cadenas técnicas crudas de proveedor/modelo en el cuerpo)
     audit_y = mid_y + mid_h + 4.0
     has_comps = bool(appraisal.comparables)
-    max_audit_bottom = 228.0 if has_comps else 274.0
+    has_neighbors = (not has_comps) and bool(appraisal.municipios_vecinos)
+    max_audit_bottom = 228.0 if (has_comps or has_neighbors) else 274.0
 
     # Preparar textos medidos con exactitud antes de dibujar la caja contenedora
     pdf.set_font(ff, "", 7.9)
@@ -767,6 +776,103 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
                         )
                     else:
                         is_bold_col = c_idx in (0, 6)
+                        pdf.set_font(ff, "B" if is_bold_col else "", 7.5)
+                        pdf.set_text_color(*(PINE if is_bold_col else BODY))
+                        pdf.set_xy(cx + 1.2, ty + 0.95)
+                        pdf.cell(width - 2.4, 4.0, pdf.txt(cell_val), align=al)
+                    cx += width
+
+                pdf.set_draw_color(*RULE)
+                pdf.set_line_width(0.2)
+                pdf.line(tx, ty + 5.9, tx + sum(col_widths), ty + 5.9)
+                ty += 5.9
+
+    elif has_neighbors:
+        neigh_rows = appraisal.municipios_vecinos[:4]
+        comp_y = audit_y + audit_h + 4.0
+        comp_h = 11.2 + 6.2 + len(neigh_rows) * 5.9 + 3.5
+        if comp_y + comp_h <= 277.5:
+            _draw_card(pdf, 14, comp_y, 182, comp_h, fill=WHITE, border=STONE)
+            _draw_section_header(pdf, 18, comp_y + 3.5, 4, "Referencia de municipios vecinos")
+            conf_labels = {
+                "alta": "Confianza alta",
+                "media": "Híbrido municipal",
+                "orientativa": "Estimación orientativa",
+            }
+            top_txt = conf_labels.get(val.nivel_confianza, "Híbrido municipal")
+            pdf.set_font(ff, "B", 6.8)
+            top_w = pdf.get_string_width(pdf.txt(top_txt)) + 4.8
+            _draw_pill(
+                pdf,
+                192.0 - top_w,
+                comp_y + 3.2,
+                top_txt,
+                fill=CREAM if val.nivel_confianza != "orientativa" else AMBER_BG,
+                text_color=FOREST if val.nivel_confianza != "orientativa" else AMBER,
+                border=SAGE if val.nivel_confianza != "orientativa" else AMBER_BORDER,
+                font_size=6.8,
+                pad_x=2.4,
+                height=4.8,
+            )
+
+            col_widths = [50.0, 56.0, 22.0, 24.0, 22.0]
+            headers = ["Municipio", "Comarca", "Distancia", "Ref. €/m²", "vs zona"]
+            aligns = ["L", "L", "R", "R", "C"]
+
+            tx = 18.0
+            ty = comp_y + 10.6
+            pdf.set_fill_color(*CREAM)
+            pdf.rect(tx, ty, sum(col_widths), 6.2, style="F")
+            pdf.set_draw_color(*SAGE)
+            pdf.set_line_width(0.32)
+            pdf.line(tx, ty + 6.2, tx + sum(col_widths), ty + 6.2)
+
+            cx = tx
+            pdf.set_font(ff, "B", 7.3)
+            pdf.set_text_color(*PINE)
+            for width, hdr, al in zip(col_widths, headers, aligns, strict=True):
+                pdf.set_xy(cx + 1.2, ty + 1.1)
+                pdf.cell(width - 2.4, 4.0, pdf.txt(hdr), align=al)
+                cx += width
+            ty += 6.2
+
+            for r_idx, nb in enumerate(neigh_rows):
+                if r_idx % 2 == 1:
+                    pdf.set_fill_color(*ALT_ROW)
+                    pdf.rect(tx, ty, sum(col_widths), 5.9, style="F")
+
+                sign_n = "+" if nb.diferencia_pct > 0 else ""
+                row_vals = [
+                    _truncate_to_width(pdf, nb.municipio, col_widths[0] - 2.4),
+                    _truncate_to_width(pdf, nb.comarca, col_widths[1] - 2.4),
+                    f"{nb.distancia_km:.1f} km",
+                    f"{nb.mediana_m2:,} €".replace(",", "."),
+                    f"{sign_n}{nb.diferencia_pct}%",
+                ]
+
+                cx = tx
+                for c_idx, (width, cell_val, al) in enumerate(
+                    zip(col_widths, row_vals, aligns, strict=True)
+                ):
+                    if c_idx == len(col_widths) - 1:
+                        is_higher = nb.diferencia_pct >= 0
+                        pdf.set_font(ff, "B", 6.6)
+                        pill_w = pdf.get_string_width(pdf.txt(cell_val)) + 3.2
+                        pill_x = cx + max(0.5, (width - pill_w) / 2.0)
+                        _draw_pill(
+                            pdf,
+                            pill_x,
+                            ty + 0.85,
+                            cell_val,
+                            fill=POS_BG if is_higher else CREAM,
+                            text_color=PINE if is_higher else BODY,
+                            border=POS_BORDER if is_higher else STONE,
+                            font_size=6.6,
+                            pad_x=1.6,
+                            height=4.2,
+                        )
+                    else:
+                        is_bold_col = c_idx in (0, 3)
                         pdf.set_font(ff, "B" if is_bold_col else "", 7.5)
                         pdf.set_text_color(*(PINE if is_bold_col else BODY))
                         pdf.set_xy(cx + 1.2, ty + 0.95)

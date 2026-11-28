@@ -1,4 +1,4 @@
-"""Servicio de geocodificación y resolución espacial para Madrid capital."""
+"""Servicio de geocodificación y resolución espacial para toda la Comunidad de Madrid."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import httpx
 
 from tasador.config import Settings
 from tasador.ml.features import MADRID_DISTRICTS, normalize_district_name
+from tasador.ml.madrid_region import normalize_municipality_name
 from tasador.ml.predictor import TabularPricePredictor
 
 CARTOCIUDAD_BASE_URL = "https://www.cartociudad.es/geocoder/api/geocoder"
@@ -48,6 +49,10 @@ class GeoPolygonFeature:
     bbox: tuple[float, float, float, float]  # min_lon, min_lat, max_lon, max_lat
     geometry_type: str
     coordinates: list[Any]
+    municipio: str = "Madrid"
+    comarca: str | None = None
+    confianza: str | None = None
+    mediana_m2: int | None = None
 
 
 def _point_in_ring(lon: float, lat: float, ring: list[list[float]]) -> bool:
@@ -122,9 +127,10 @@ def _format_cartociudad_label(item: dict[str, Any]) -> tuple[str, str]:
     address = " ".join(str(item.get("address") or "").strip().split())
     tip_via = " ".join(str(item.get("tip_via") or "").strip().split())
     portal = item.get("portalNumber")
+    muni_raw = " ".join(str(item.get("muni") or "").strip().split())
+    muni_name = normalize_municipality_name(muni_raw) if muni_raw else "Madrid"
 
-    # CartoCiudad candidates ya suele incluir ", Madrid" al final; /find devuelve solo nombre de vía.
-    clean_addr = re.sub(r",\s*Madrid\s*$", "", address, flags=re.I).strip()
+    clean_addr = re.sub(r",\s*[^,]+$", "", address).strip() if "," in address else address
     if tip_via and tip_via.lower() not in clean_addr.lower():
         clean_addr = f"{tip_via.title()} {clean_addr}"
     if portal is not None and str(portal) not in clean_addr:
@@ -136,12 +142,12 @@ def _format_cartociudad_label(item: dict[str, Any]) -> tuple[str, str]:
 
     postal = str(item.get("postalCode") or "").strip()
     first_cp = postal.split()[0] if postal else ""
-    subtitle = f"Madrid ({first_cp})" if first_cp else "Madrid"
-    return clean_addr or "Dirección en Madrid", subtitle
+    subtitle = f"{muni_name} ({first_cp})" if first_cp else muni_name
+    return clean_addr or f"Dirección en {muni_name}", subtitle
 
 
 class MadridGeocodingService:
-    """Resuelve direcciones, calles y clics en mapa hacia distrito/barrio de Madrid capital."""
+    """Resuelve direcciones, calles y clics en mapa hacia cualquier municipio de la Comunidad de Madrid."""
 
     def __init__(
         self,
@@ -156,14 +162,17 @@ class MadridGeocodingService:
         self._transport = transport
         self.districts: list[GeoPolygonFeature] = []
         self.barrios: list[GeoPolygonFeature] = []
+        self.municipios: list[GeoPolygonFeature] = []
         self._district_meta: dict[str, dict[str, Any]] = {}
         self._micro_meta: dict[tuple[str, str], dict[str, Any]] = {}
+        self._muni_meta: dict[str, dict[str, Any]] = {}
         self._zone_index: list[dict[str, Any]] = []
         self._load_assets()
 
     def _load_assets(self) -> None:
         districts_path = self.geo_dir / "madrid_districts.geojson"
         barrios_path = self.geo_dir / "madrid_barrios.geojson"
+        municipios_path = self.geo_dir / "madrid_municipios.geojson"
 
         if districts_path.exists():
             raw_d = json.loads(districts_path.read_text(encoding="utf-8"))
@@ -199,12 +208,35 @@ class MadridGeocodingService:
                     )
                 )
 
+        if municipios_path.exists():
+            raw_m = json.loads(municipios_path.read_text(encoding="utf-8"))
+            for feat in raw_m.get("features", []):
+                p = feat["properties"]
+                geom = feat["geometry"]
+                muni_name = str(p["municipio"])
+                self.municipios.append(
+                    GeoPolygonFeature(
+                        distrito=muni_name,
+                        barrio_oficial=None,
+                        micro_barrio=None,
+                        centroid=(float(p["centroid"][0]), float(p["centroid"][1])),
+                        bbox=tuple(float(v) for v in p["bbox"]),  # type: ignore[arg-type]
+                        geometry_type=geom["type"],
+                        coordinates=geom["coordinates"],
+                        municipio=muni_name,
+                        comarca=p.get("comarca"),
+                        confianza=p.get("confianza"),
+                        mediana_m2=int(p["mediana_m2"]) if p.get("mediana_m2") else None,
+                    )
+                )
+
         self._rebuild_zone_index()
 
     def _rebuild_zone_index(self) -> None:
-        """Construye un índice local rápido sobre 21 distritos, 131 barrios y 126 micro-barrios."""
+        """Construye índice rápido sobre 179 municipios, 21 distritos y 131 barrios."""
         self._district_meta.clear()
         self._micro_meta.clear()
+        self._muni_meta.clear()
         self._zone_index.clear()
 
         for dist_entry in self.predictor.get_available_districts():
@@ -212,6 +244,9 @@ class MadridGeocodingService:
             self._district_meta[dist_name] = dist_entry
             for mb in dist_entry.get("barrios", []):
                 self._micro_meta[(dist_name, mb["nombre"])] = mb
+
+        for muni_entry in self.predictor.get_available_municipalities():
+            self._muni_meta[muni_entry["nombre"]] = muni_entry
 
         official_by_norm: dict[tuple[str, str], GeoPolygonFeature] = {}
         micro_centroids: dict[tuple[str, str], tuple[float, float]] = {}
@@ -244,6 +279,9 @@ class MadridGeocodingService:
                     "label": f"{micro_name} ({dist_name})",
                     "subtitle": f"Barrio de {dist_name} · ~{mb['mediana_m2']:,} €/m²".replace(",", "."),
                     "distrito": dist_name,
+                    "municipio": "Madrid",
+                    "comarca": "Madrid capital",
+                    "confianza": "alta",
                     "micro_barrio": micro_name,
                     "barrio_oficial": micro_name,
                     "mediana_m2": mb["mediana_m2"],
@@ -279,6 +317,9 @@ class MadridGeocodingService:
                     "label": f"{bf.barrio_oficial} ({bf.distrito})",
                     "subtitle": f"Barrio de {bf.distrito} · ~{mediana:,} €/m²".replace(",", "."),
                     "distrito": bf.distrito,
+                    "municipio": "Madrid",
+                    "comarca": "Madrid capital",
+                    "confianza": "alta" if bf.distrito in self._district_meta else "media",
                     "micro_barrio": micro_name,
                     "barrio_oficial": bf.barrio_oficial,
                     "mediana_m2": mediana,
@@ -290,7 +331,7 @@ class MadridGeocodingService:
                 }
             )
 
-        # 3. Los 21 distritos oficiales
+        # 3. Los 21 distritos oficiales de Madrid capital
         for dist_name in sorted(set(MADRID_DISTRICTS.keys()) | set(self._district_meta.keys())):
             mediana = self._district_meta.get(dist_name, {}).get(
                 "mediana_m2", MADRID_DISTRICTS.get(dist_name, 0)
@@ -300,8 +341,11 @@ class MadridGeocodingService:
                 {
                     "kind": "distrito",
                     "label": f"Distrito {dist_name}",
-                    "subtitle": f"Media de distrito · ~{mediana:,} €/m²".replace(",", "."),
+                    "subtitle": f"Madrid capital · ~{mediana:,} €/m²".replace(",", "."),
                     "distrito": dist_name,
+                    "municipio": "Madrid",
+                    "comarca": "Madrid capital",
+                    "confianza": "alta" if dist_name in self._district_meta else "media",
                     "micro_barrio": None,
                     "barrio_oficial": None,
                     "mediana_m2": mediana,
@@ -313,6 +357,34 @@ class MadridGeocodingService:
                 }
             )
 
+        # 4. Los 178 municipios restantes de la Comunidad de Madrid (+ Madrid capital)
+        for mf in self.municipios:
+            muni_name = mf.municipio
+            if muni_name == "Madrid":
+                continue
+            mediana = mf.mediana_m2 or self._muni_meta.get(muni_name, {}).get("mediana_m2", 2400)
+            comarca = mf.comarca or "Comunidad de Madrid"
+            confianza = mf.confianza or "orientativa"
+            self._zone_index.append(
+                {
+                    "kind": "municipio",
+                    "label": muni_name,
+                    "subtitle": f"{comarca} · ~{mediana:,} €/m²".replace(",", "."),
+                    "distrito": muni_name,
+                    "municipio": muni_name,
+                    "comarca": comarca,
+                    "confianza": confianza,
+                    "micro_barrio": None,
+                    "barrio_oficial": None,
+                    "mediana_m2": mediana,
+                    "muestras": None,
+                    "lat": mf.centroid[0],
+                    "lon": mf.centroid[1],
+                    "_search_key": _norm_text(muni_name),
+                    "_full_key": _norm_text(f"{muni_name} {comarca}"),
+                }
+            )
+
     def _enrich_location(
         self,
         distrito: str,
@@ -320,7 +392,30 @@ class MadridGeocodingService:
         barrio_oficial: str | None,
         lat: float,
         lon: float,
+        municipio: str = "Madrid",
+        comarca: str | None = None,
+        confianza: str | None = None,
+        muni_mediana_m2: int | None = None,
     ) -> dict[str, Any]:
+        canon_muni = normalize_municipality_name(municipio)
+        if canon_muni != "Madrid":
+            meta_muni = self._muni_meta.get(canon_muni, {})
+            mediana_val = muni_mediana_m2 or meta_muni.get("mediana_m2")
+            return {
+                "in_coverage": True,
+                "municipio": canon_muni,
+                "distrito": canon_muni,
+                "micro_barrio": None,
+                "barrio_oficial": None,
+                "comarca": comarca or meta_muni.get("comarca") or "Comunidad de Madrid",
+                "confianza": confianza or meta_muni.get("confianza") or "orientativa",
+                "mediana_m2": mediana_val,
+                "distrito_mediana_m2": mediana_val,
+                "muestras": None,
+                "lat": round(float(lat), 6),
+                "lon": round(float(lon), 6),
+            }
+
         canonical = normalize_district_name(distrito)
         dist_mediana = self._district_meta.get(canonical, {}).get(
             "mediana_m2", MADRID_DISTRICTS.get(canonical)
@@ -338,9 +433,12 @@ class MadridGeocodingService:
 
         return {
             "in_coverage": True,
+            "municipio": "Madrid",
             "distrito": canonical,
             "micro_barrio": micro_barrio,
             "barrio_oficial": barrio_oficial,
+            "comarca": "Madrid capital",
+            "confianza": "alta" if canonical in self._district_meta else "media",
             "mediana_m2": mediana_m2,
             "distrito_mediana_m2": dist_mediana,
             "muestras": muestras,
@@ -349,7 +447,7 @@ class MadridGeocodingService:
         }
 
     def locate_point(self, lat: float, lon: float) -> dict[str, Any]:
-        """Determina distrito y barrio oficial para unas coordenadas ``(lat, lon)``."""
+        """Determina municipio y (en la capital) distrito/barrio oficial para ``(lat, lon)``."""
         for feat in self.barrios:
             if _point_in_feature(lat, lon, feat):
                 return self._enrich_location(
@@ -358,6 +456,7 @@ class MadridGeocodingService:
                     barrio_oficial=feat.barrio_oficial,
                     lat=lat,
                     lon=lon,
+                    municipio="Madrid",
                 )
 
         for feat in self.districts:
@@ -368,38 +467,54 @@ class MadridGeocodingService:
                     barrio_oficial=None,
                     lat=lat,
                     lon=lon,
+                    municipio="Madrid",
                 )
 
-        # Margen de tolerancia (~400 m) por simplificación de bordes periféricos
+        for feat in self.municipios:
+            if feat.municipio != "Madrid" and _point_in_feature(lat, lon, feat):
+                return self._enrich_location(
+                    distrito=feat.municipio,
+                    micro_barrio=None,
+                    barrio_oficial=None,
+                    lat=lat,
+                    lon=lon,
+                    municipio=feat.municipio,
+                    comarca=feat.comarca,
+                    confianza=feat.confianza,
+                    muni_mediana_m2=feat.mediana_m2,
+                )
+
+        # Margen de tolerancia (~500 m) por simplificación de bordes
         nearest_feat: GeoPolygonFeature | None = None
         best_dist = float("inf")
-        for feat in self.barrios:
+        for feat in self.barrios + self.municipios:
             d = math.hypot(lat - feat.centroid[0], lon - feat.centroid[1])
             if d < best_dist:
                 best_dist = d
                 nearest_feat = feat
 
-        if nearest_feat is not None and best_dist <= 0.004:
+        if nearest_feat is not None and best_dist <= 0.005:
             return self._enrich_location(
                 distrito=nearest_feat.distrito,
                 micro_barrio=nearest_feat.micro_barrio,
                 barrio_oficial=nearest_feat.barrio_oficial,
                 lat=lat,
                 lon=lon,
+                municipio=nearest_feat.municipio,
+                comarca=nearest_feat.comarca,
+                confianza=nearest_feat.confianza,
+                muni_mediana_m2=nearest_feat.mediana_m2,
             )
 
         return {
             "in_coverage": False,
-            "detail": (
-                "La ubicación seleccionada está fuera de Madrid capital "
-                "(próximamente ampliaremos a toda la Comunidad de Madrid)."
-            ),
+            "detail": "La ubicación seleccionada está fuera de la Comunidad de Madrid.",
             "lat": round(float(lat), 6),
             "lon": round(float(lon), 6),
         }
 
     def search_local_zones(self, query: str, limit: int = 4) -> list[dict[str, Any]]:
-        """Busca barrios, PAUs y distritos de Madrid de forma instantánea."""
+        """Busca municipios, barrios, PAUs y distritos de la Comunidad de Madrid."""
         norm_q = _norm_text(query)
         if len(norm_q) < 2:
             return []
@@ -419,12 +534,14 @@ class MadridGeocodingService:
             else:
                 continue
 
-            if item["kind"] == "barrio":
-                rank_priority = (rank, 0)
+            if item["kind"] == "municipio":
+                kind_order = 0
+            elif item["kind"] == "barrio":
+                kind_order = 1
             else:
-                rank_priority = (rank, 1)
+                kind_order = 2
 
-            scored.append((rank_priority[0] * 10 + rank_priority[1], item))
+            scored.append((rank * 10 + kind_order, item))
 
         scored.sort(key=lambda pair: (pair[0], pair[1]["label"]))
         results: list[dict[str, Any]] = []
@@ -435,7 +552,7 @@ class MadridGeocodingService:
     def parse_cartociudad_candidates(
         self, raw_items: list[dict[str, Any]], limit: int = 6
     ) -> list[dict[str, Any]]:
-        """Filtra y enriquece candidatos crudos de CartoCiudad restringidos a Madrid capital."""
+        """Filtra y enriquece candidatos crudos de CartoCiudad restringidos a la Comunidad de Madrid."""
         preferred_types = {"portal", "callejero"}
         fallback_types = {"toponimo"}
 
@@ -445,8 +562,16 @@ class MadridGeocodingService:
         for allowed_types in (preferred_types, fallback_types):
             for item in raw_items:
                 muni_code = str(item.get("muniCode") or "").strip()
+                prov_code = str(item.get("provinceCode") or "").strip()
+                prov_name = _norm_text(item.get("province") or "")
                 muni_name = _norm_text(item.get("muni") or "")
-                if muni_code != "28079" and muni_name != "madrid":
+                in_madrid_region = (
+                    muni_code.startswith("28")
+                    or prov_code == "28"
+                    or prov_name == "madrid"
+                    or muni_name == "madrid"
+                )
+                if not in_madrid_region:
                     continue
 
                 item_type = str(item.get("type") or "").strip().lower()
@@ -454,7 +579,7 @@ class MadridGeocodingService:
                     continue
 
                 label, subtitle = _format_cartociudad_label(item)
-                norm_lbl = _norm_text(label)
+                norm_lbl = _norm_text(f"{label} {muni_name}")
                 if norm_lbl in seen_labels:
                     continue
                 seen_labels.add(norm_lbl)
@@ -473,9 +598,12 @@ class MadridGeocodingService:
                     "postal_code": str(item.get("postalCode") or "").strip() or None,
                     "lat": round(lat, 6) if has_coords else None,
                     "lon": round(lng, 6) if has_coords else None,
+                    "municipio": normalize_municipality_name(item.get("muni") or "Madrid"),
                     "distrito": None,
                     "micro_barrio": None,
                     "barrio_oficial": None,
+                    "comarca": None,
+                    "confianza": None,
                     "mediana_m2": None,
                 }
 
@@ -485,17 +613,26 @@ class MadridGeocodingService:
                         continue
                     entry.update(
                         {
+                            "municipio": loc["municipio"],
                             "distrito": loc["distrito"],
                             "micro_barrio": loc["micro_barrio"],
                             "barrio_oficial": loc["barrio_oficial"],
+                            "comarca": loc.get("comarca"),
+                            "confianza": loc.get("confianza"),
                             "mediana_m2": loc["mediana_m2"],
                         }
                     )
-                    zone_txt = loc["micro_barrio"] or loc["barrio_oficial"] or loc["distrito"]
+                    if loc["municipio"] == "Madrid":
+                        zone_txt = loc["micro_barrio"] or loc["barrio_oficial"] or loc["distrito"]
+                        context_txt = f"{zone_txt} · {loc['distrito']}"
+                    else:
+                        context_txt = f"{loc['municipio']} · {loc.get('comarca') or 'Comunidad de Madrid'}"
                     if loc.get("mediana_m2"):
                         entry["subtitle"] = (
-                            f"{zone_txt} · {loc['distrito']} · ~{loc['mediana_m2']:,} €/m²".replace(",", ".")
+                            f"{context_txt} · ~{loc['mediana_m2']:,} €/m²".replace(",", ".")
                         )
+                    else:
+                        entry["subtitle"] = context_txt
 
                 filtered.append(entry)
                 if len(filtered) >= limit:
@@ -535,12 +672,16 @@ class MadridGeocodingService:
                 continue
             seen.add(norm_lbl)
 
-            zone_txt = loc["micro_barrio"] or loc["barrio_oficial"] or loc["distrito"]
+            if loc["municipio"] == "Madrid":
+                zone_txt = loc["micro_barrio"] or loc["barrio_oficial"] or loc["distrito"]
+                context_txt = f"{zone_txt} · {loc['distrito']}"
+            else:
+                context_txt = f"{loc['municipio']} · {loc.get('comarca') or 'Comunidad de Madrid'}"
             mediana = loc.get("mediana_m2")
             subtitle = (
-                f"{zone_txt} · {loc['distrito']} · ~{mediana:,} €/m²".replace(",", ".")
+                f"{context_txt} · ~{mediana:,} €/m²".replace(",", ".")
                 if mediana
-                else f"{zone_txt} · {loc['distrito']}"
+                else context_txt
             )
             results.append(
                 {
@@ -553,9 +694,12 @@ class MadridGeocodingService:
                     "postal_code": addr.get("postcode"),
                     "lat": loc["lat"],
                     "lon": loc["lon"],
+                    "municipio": loc["municipio"],
                     "distrito": loc["distrito"],
                     "micro_barrio": loc["micro_barrio"],
                     "barrio_oficial": loc["barrio_oficial"],
+                    "comarca": loc.get("comarca"),
+                    "confianza": loc.get("confianza"),
                     "mediana_m2": mediana,
                 }
             )
@@ -577,7 +721,7 @@ class MadridGeocodingService:
 
         loc = self.locate_point(lat, lng)
         if not loc.get("in_coverage"):
-            raise ValueError(loc.get("detail") or "Ubicación fuera de Madrid capital.")
+            raise ValueError(loc.get("detail") or "Ubicación fuera de la Comunidad de Madrid.")
 
         label, _ = _format_cartociudad_label(payload)
         return {
@@ -595,7 +739,7 @@ class MadridGeocodingService:
         )
 
     async def search_addresses(self, query: str, limit: int = 6) -> list[dict[str, Any]]:
-        """Combina búsqueda instantánea de barrios/distritos con CartoCiudad y respaldo Nominatim."""
+        """Combina búsqueda instantánea de zonas con CartoCiudad y respaldo Nominatim."""
         clean_q = " ".join(query.strip().split())
         if len(clean_q) < 2:
             return []
@@ -603,7 +747,7 @@ class MadridGeocodingService:
         has_digits = any(ch.isdigit() for ch in clean_q)
         local_hits = self.search_local_zones(clean_q, limit=3)
 
-        cc_query = clean_q if "madrid" in _norm_text(clean_q) else f"{clean_q}, Madrid"
+        cc_query = clean_q
         street_hits: list[dict[str, Any]] = []
         try:
             async with self._make_http_client() as client:
@@ -620,17 +764,18 @@ class MadridGeocodingService:
         if not any(h["kind"] in ("portal", "street") for h in street_hits) and (
             has_digits or not local_hits
         ):
+            nom_query = clean_q if "madrid" in _norm_text(clean_q) else f"{clean_q}, Comunidad de Madrid"
             try:
                 async with self._make_http_client() as client:
                     nom_res = await client.get(
                         NOMINATIM_SEARCH_URL,
                         params={
-                            "q": cc_query,
+                            "q": nom_query,
                             "format": "jsonv2",
                             "addressdetails": 1,
                             "limit": 5,
                             "countrycodes": "es",
-                            "viewbox": "-3.84,40.57,-3.52,40.31",
+                            "viewbox": "-4.58,41.17,-3.05,39.88",
                             "bounded": 1,
                         },
                     )

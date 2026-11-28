@@ -299,6 +299,64 @@ def test_explain_base_price_hides_negative_barrio_but_keeps_structural_drawbacks
     )
 
 
+def test_comunidad_madrid_hybrid_valuation_and_neighbors() -> None:
+    predictor = _load_predictor()
+    assert len(predictor.get_available_municipalities()) == 179
+
+    pozuelo = PropertyInput(
+        municipio="Pozuelo de Alarcón",
+        barrio="Pozuelo de Alarcón",
+        tipo_vivienda="Piso",
+        metros_cuadrados=95.0,
+        habitaciones=3,
+        banos=2,
+        planta=2,
+        ascensor=True,
+        exterior=True,
+        terraza=True,
+        garaje=True,
+    )
+    rivas = pozuelo.model_copy(update={"municipio": "Rivas-Vaciamadrid", "barrio": "Rivas-Vaciamadrid"})
+    valdemaqueda = PropertyInput(
+        municipio="Valdemaqueda",
+        barrio="Valdemaqueda",
+        tipo_vivienda="Casa o chalet",
+        metros_cuadrados=140.0,
+        habitaciones=3,
+        banos=2,
+        planta=0,
+        ascensor=False,
+        exterior=True,
+        terraza=True,
+        garaje=True,
+    )
+
+    p_pozuelo, band_pozuelo = predictor.predict_base_price(pozuelo)
+    p_rivas, band_rivas = predictor.predict_base_price(rivas)
+    p_valde, band_valde = predictor.predict_base_price(valdemaqueda)
+
+    assert p_pozuelo > p_rivas > 220000
+    assert 150000 < p_valde < p_pozuelo
+    assert band_pozuelo == 0.10
+    assert band_rivas == 0.10
+    assert band_valde == 0.125
+
+    assert predictor.find_comparables(rivas, limit=4) == []
+    rivas_neighbors = predictor.find_neighbor_municipalities("Rivas-Vaciamadrid", limit=4)
+    valde_neighbors = predictor.find_neighbor_municipalities("Valdemaqueda", limit=4)
+    assert len(rivas_neighbors) == 4
+    assert len(valde_neighbors) == 4
+    assert all(n.distancia_km > 0 for n in rivas_neighbors + valde_neighbors)
+    assert any(
+        n.municipio in ("Robledo de Chavela", "Santa María de la Alameda", "Navalagamella")
+        for n in valde_neighbors
+    )
+
+    rivas_factors = predictor.explain_base_price(rivas, p_rivas)
+    assert rivas_factors
+    assert all(f.impacto_eur > 0 for f in rivas_factors)
+
+
 def test_resolve_base_dir_falls_back_to_cwd_for_wheel_install(tmp_path: Path) -> None:
     fake_site_pkg = tmp_path / "venv" / "lib" / "python3.11" / "site-packages" / "tasador" / "config.py"
     fake_site_pkg.parent.mkdir(parents=True)

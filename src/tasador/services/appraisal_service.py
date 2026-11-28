@@ -49,6 +49,9 @@ def compute_valuation_breakdown(
     district_median_m2: int | None = None,
     market_update_factor: float = 1.0,
     factores_precio_base: list[TabularFactor] | None = None,
+    nivel_confianza: str = "alta",
+    modo_estimacion: str = "modelo_directo",
+    nota_cobertura: str | None = None,
 ) -> ValuationBreakdown:
     """Combina el precio base ML con la evaluación visual para producir el rango final."""
     precio_base_int = max(10000, round_to_nearest_500(base_price))
@@ -95,6 +98,9 @@ def compute_valuation_breakdown(
         mediana_barrio_m2=district_median_m2,
         comparativa_barrio_pct=comparativa_barrio_pct,
         factor_actualizacion_mercado=round(market_update_factor, 4),
+        nivel_confianza=nivel_confianza,  # type: ignore[arg-type]
+        modo_estimacion=modo_estimacion,  # type: ignore[arg-type]
+        nota_cobertura=nota_cobertura,
         factores_precio_base=factores_precio_base or [],
     )
 
@@ -146,6 +152,7 @@ class AppraisalService:
                 prepare_image_bytes(raw_bytes, filename=filename, max_edge=max_edge)
             )
 
+        ctx = self.predictor.get_zone_context(prop)
         base_price, uncertainty_band_pct = self.predictor.predict_base_price(prop)
         factores = self.predictor.explain_base_price(prop, base_price)
         vision_assessment = await self.vision_client.analyze(
@@ -156,6 +163,7 @@ class AppraisalService:
         district_median_m2 = self.predictor.get_district_median_m2(
             prop.barrio,
             micro_barrio=prop.micro_barrio,
+            municipio=prop.municipio,
         )
 
         breakdown = compute_valuation_breakdown(
@@ -167,6 +175,9 @@ class AppraisalService:
             district_median_m2=district_median_m2,
             market_update_factor=self.predictor.market_update_factor,
             factores_precio_base=factores,
+            nivel_confianza=str(ctx["nivel_confianza"]),
+            modo_estimacion=str(ctx["modo_estimacion"]),
+            nota_cobertura=ctx.get("nota_cobertura"),
         )
         comparables = self.predictor.find_comparables(
             prop,
@@ -174,6 +185,7 @@ class AppraisalService:
             visual_score=breakdown.score_visual_ponderado,
             reference_price_m2=breakdown.precio_m2_estimado,
         )
+        municipios_vecinos = self.predictor.find_neighbor_municipalities(prop.municipio, limit=4)
 
         meta = self.predictor.get_metadata()
         tabular_summary = {
@@ -192,4 +204,5 @@ class AppraisalService:
             fotos_analizadas=len(prepared_images),
             modelo_tabular=tabular_summary,
             comparables=comparables,
+            municipios_vecinos=municipios_vecinos,
         )

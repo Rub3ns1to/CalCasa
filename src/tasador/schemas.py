@@ -8,11 +8,17 @@ from pydantic import BaseModel, Field, field_validator
 class PropertyInput(BaseModel):
     """Características tabulares de la vivienda introducidas por el usuario."""
 
-    barrio: str = Field(..., min_length=2, max_length=80, description="Distrito de Madrid")
+    municipio: str = Field(
+        default="Madrid",
+        min_length=2,
+        max_length=100,
+        description="Municipio de la Comunidad de Madrid",
+    )
+    barrio: str = Field(..., min_length=2, max_length=100, description="Distrito o municipio")
     micro_barrio: str | None = Field(
         default=None,
         max_length=100,
-        description="Barrio específico dentro del distrito (ej. Recoletos, Goya)",
+        description="Barrio específico dentro de Madrid capital (ej. Recoletos, Goya)",
     )
     tipo_vivienda: Literal["Piso", "Ático", "Dúplex", "Casa o chalet"] = Field(
         default="Piso",
@@ -28,6 +34,14 @@ class PropertyInput(BaseModel):
     garaje: bool = Field(default=False, description="Incluye plaza de garaje")
     aire_acondicionado: bool = Field(default=False, description="Dispone de aire acondicionado")
     trastero: bool = Field(default=False, description="Incluye trastero")
+
+    @field_validator("municipio")
+    @classmethod
+    def clean_municipio(cls, value: str) -> str:
+        cleaned = " ".join(value.strip().split())
+        if len(cleaned) < 2:
+            raise ValueError("El nombre del municipio debe tener al menos 2 caracteres.")
+        return cleaned
 
     @field_validator("barrio")
     @classmethod
@@ -77,6 +91,16 @@ class ComparableProperty(BaseModel):
     similitud_pct: int
 
 
+class NeighborMunicipality(BaseModel):
+    """Municipio vecino de referencia cuando el inmueble está fuera de Madrid capital."""
+
+    municipio: str
+    comarca: str
+    mediana_m2: int
+    distancia_km: float
+    diferencia_pct: float
+
+
 class VisionAssessment(BaseModel):
     """Resultado estructurado del análisis visual sobre las fotografías."""
 
@@ -113,6 +137,9 @@ class ValuationBreakdown(BaseModel):
     mediana_barrio_m2: int | None = None
     comparativa_barrio_pct: float | None = None
     factor_actualizacion_mercado: float = 1.0
+    nivel_confianza: Literal["alta", "media", "orientativa"] = "alta"
+    modo_estimacion: Literal["modelo_directo", "hibrido_municipal"] = "modelo_directo"
+    nota_cobertura: str | None = None
     factores_precio_base: list[TabularFactor] = Field(default_factory=list)
 
 
@@ -125,3 +152,4 @@ class AppraisalResponse(BaseModel):
     fotos_analizadas: int
     modelo_tabular: dict[str, Any]
     comparables: list[ComparableProperty] = Field(default_factory=list)
+    municipios_vecinos: list[NeighborMunicipality] = Field(default_factory=list)

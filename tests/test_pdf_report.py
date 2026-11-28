@@ -3,6 +3,7 @@
 from tasador.schemas import (
     AppraisalResponse,
     ComparableProperty,
+    NeighborMunicipality,
     PropertyInput,
     TabularFactor,
     ValuationBreakdown,
@@ -215,3 +216,72 @@ def test_pdf_report_handles_long_strings_negative_values_and_no_comparables() ->
 def test_pdf_timestamp_uses_madrid_timezone() -> None:
     now_madrid = _now_madrid()
     assert getattr(now_madrid.tzinfo, "key", None) == "Europe/Madrid"
+
+
+def test_pdf_report_comunidad_madrid_municipality_with_neighbors_single_page() -> None:
+    appraisal = AppraisalResponse(
+        propiedad=PropertyInput(
+            municipio="Rivas-Vaciamadrid",
+            barrio="Rivas-Vaciamadrid",
+            tipo_vivienda="Piso",
+            metros_cuadrados=98.0,
+            habitaciones=3,
+            banos=2,
+            planta=2,
+            ascensor=True,
+            exterior=True,
+            terraza=True,
+            garaje=True,
+        ),
+        valoracion=ValuationBreakdown(
+            precio_base=328000,
+            precio_m2_base=3347,
+            score_visual_ponderado=7.8,
+            ajuste_visual_pct=7.67,
+            ajuste_visual_eur=25000,
+            precio_ajustado=353000,
+            rango_min=317500,
+            rango_max=388500,
+            precio_m2_estimado=3602,
+            precio_m2_rango_min=3240,
+            precio_m2_rango_max=3964,
+            banda_incertidumbre_pct=10.0,
+            mediana_barrio_m2=3350,
+            comparativa_barrio_pct=7.5,
+            factor_actualizacion_mercado=1.50,
+            nivel_confianza="media",
+            modo_estimacion="hibrido_municipal",
+            nota_cobertura="Estimación híbrida para Rivas-Vaciamadrid.",
+            factores_precio_base=[
+                TabularFactor(factor="Plaza de garaje", impacto_eur=22000, impacto_pct=7.2),
+                TabularFactor(factor="Terraza", impacto_eur=8500, impacto_pct=2.7),
+            ],
+        ),
+        analisis_visual=VisionAssessment(
+            reforma=8,
+            luminosidad=8,
+            calidades=7,
+            estado_general="Muy buen estado",
+            puntos_fuertes=["Salón luminoso con salida a terraza", "Garaje incluido en finca"],
+            puntos_mejora=["Actualización menor de pintura"],
+            justificacion="Vivienda familiar en urbanización consolidada de Rivas-Vaciamadrid.",
+            mode="openrouter",
+            model_used="google/gemini-3.5-flash-lite",
+        ),
+        fotos_analizadas=5,
+        modelo_tabular={"r2_test": 0.9082, "mape_test_pct": 15.06, "registros_totales": 21551},
+        comparables=[],
+        municipios_vecinos=[
+            NeighborMunicipality(municipio="Mejorada del Campo", comarca="Corredor del Henares y Sureste", mediana_m2=2320, distancia_km=6.2, diferencia_pct=-30.7),
+            NeighborMunicipality(municipio="Velilla de San Antonio", comarca="Corredor del Henares y Sureste", mediana_m2=2350, distancia_km=6.8, diferencia_pct=-29.9),
+            NeighborMunicipality(municipio="Arganda del Rey", comarca="Corredor del Henares y Sureste", mediana_m2=2710, distancia_km=8.5, diferencia_pct=-19.1),
+            NeighborMunicipality(municipio="Coslada", comarca="Corredor del Henares y Sureste", mediana_m2=3260, distancia_km=9.1, diferencia_pct=-2.7),
+        ],
+    )
+    pdf_bytes = generate_appraisal_pdf(appraisal)
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 5000
+    assert pdf_bytes.count(b"/Type /Page") - pdf_bytes.count(b"/Type /Pages") == 1
+    assert b"/URI" not in pdf_bytes
+    assert b"/Annot" not in pdf_bytes
+    assert b"onrender.com" not in pdf_bytes

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalCasa · Tasador Inmobiliario Multimodal · Madrid</title>
+  <title>CalCasa · Tasador Inmobiliario Multimodal · Comunidad de Madrid</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=1" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -102,7 +102,7 @@
               CalCasa
             </h1>
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#DAD7CD]/70 text-[#344E41]">
-              Madrid
+              Comunidad de Madrid
             </span>
           </div>
           <p class="text-xs sm:text-sm text-[#3A5A40]">
@@ -137,7 +137,8 @@
         <h2 class="text-base font-semibold text-[#344E41] mb-4">Datos de la vivienda</h2>
 
         <form id="appraisal-form" class="space-y-4" novalidate>
-          <!-- Ubicación: Buscador de calle (CartoCiudad IGN) + Mapa interactivo estilo Idealista -->
+          <!-- Ubicación: Buscador de calle/municipio (CartoCiudad IGN) + Mapa interactivo de la Comunidad de Madrid -->
+          <input type="hidden" id="municipio" name="municipio" value="Madrid" />
           <input type="hidden" id="barrio" name="barrio" value="" required />
           <input type="hidden" id="micro_barrio" name="micro_barrio" value="" />
 
@@ -145,24 +146,27 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label for="address-search-input" class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#344E41]">
                 <span class="h-5 w-5 rounded-full bg-[#344E41] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">1</span>
-                <span>Ubicación (Madrid)</span>
+                <span>Ubicación (C. de Madrid)</span>
               </label>
               <div class="inline-flex items-center gap-1">
                 <div class="inline-flex rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] p-0.5 text-[11px] font-medium">
-                  <button type="button" id="map-mode-districts" class="px-2 py-0.5 rounded-md bg-[#344E41] text-white transition">
-                    21 distritos
+                  <button type="button" id="map-mode-municipios" class="px-2 py-0.5 rounded-md bg-[#344E41] text-white transition">
+                    179 municipios
+                  </button>
+                  <button type="button" id="map-mode-districts" class="px-2 py-0.5 rounded-md text-[#344E41] hover:bg-white/70 transition">
+                    Madrid
                   </button>
                   <button type="button" id="map-mode-barrios" class="px-2 py-0.5 rounded-md text-[#344E41] hover:bg-white/70 transition">
                     Barrios
                   </button>
                 </div>
                 <button type="button" id="map-reset-btn" class="hidden text-[11px] font-semibold px-2 py-1 rounded-lg border border-[#DAD7CD] bg-white hover:bg-[#F5F4EF] text-[#344E41] transition">
-                  Ver todo Madrid
+                  Ver región
                 </button>
               </div>
             </div>
 
-            <!-- Buscador de calle, portal o barrio -->
+            <!-- Buscador de calle, portal, barrio o municipio -->
             <div class="relative">
               <div class="relative flex items-center">
                 <svg class="w-4 h-4 text-[#588157] absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -173,7 +177,7 @@
                   type="text"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="Busca calle, portal o barrio (ej. Paseo de las Delicias 45)..."
+                  placeholder="Busca calle, portal, barrio o municipio (ej. Rivas, Valdemaqueda)..."
                   class="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-14 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]"
                 />
                 <span id="address-search-spinner" class="hidden absolute right-9 text-[11px] font-medium text-[#588157]">
@@ -196,11 +200,11 @@
               <div id="madrid-map" class="h-[300px] sm:h-[320px] w-full rounded-xl border border-[#DAD7CD] overflow-hidden relative z-0"></div>
               <div class="pointer-events-none absolute top-2 right-2 z-10 rounded-lg bg-white/95 backdrop-blur px-2.5 py-1 border border-[#DAD7CD] shadow-sm flex items-center gap-1.5 text-[10px] font-medium text-[#344E41]">
                 <span class="text-slate-500">€/m²:</span>
-                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#2D6A62]" title="Menos de 3.500 €/m²"></span>
-                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#40916C]" title="3.500 – 4.500 €/m²"></span>
-                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#74C67A]" title="4.500 – 5.900 €/m²"></span>
-                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#E2B74B]" title="5.900 – 7.500 €/m²"></span>
-                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#D97706]" title="Más de 7.500 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#2D6A62]" title="Menos de 2.200 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#40916C]" title="2.200 – 3.400 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#74C67A]" title="3.400 – 4.800 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#E2B74B]" title="4.800 – 6.800 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#D97706]" title="Más de 6.800 €/m²"></span>
                 <span class="text-slate-500">+alto</span>
               </div>
             </div>
@@ -447,12 +451,14 @@
         <div id="results-panel" class="hidden space-y-5">
           <!-- Aviso modo demo o fallback -->
           <div id="vision-warning-banner" class="hidden rounded-xl border px-4 py-3 text-xs"></div>
+          <div id="coverage-note-banner" class="hidden rounded-xl border border-[#A3B18A]/70 bg-[#F5F4EF] text-[#344E41] px-4 py-2.5 text-xs"></div>
 
           <!-- Tarjeta hero de valoración -->
           <div class="bg-[#344E41] text-white rounded-2xl p-6 sm:p-7 shadow-md">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <span id="result-property-summary" class="text-xs font-medium text-[#DAD7CD]"></span>
               <div class="flex flex-wrap items-center gap-2">
+                <span id="confidence-pill" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full"></span>
                 <span id="district-comparison-pill" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full"></span>
                 <button id="download-pdf-btn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-[#3A5A40] hover:bg-[#588157] text-white border border-[#A3B18A]/40 transition">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -606,6 +612,32 @@
               </table>
             </div>
           </div>
+
+          <!-- Referencia de municipios vecinos (fuera de Madrid capital) -->
+          <div id="neighbors-card" class="hidden bg-white rounded-2xl border border-[#DAD7CD] shadow-sm p-6 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-semibold text-[#344E41]">Municipios vecinos de referencia</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Comparativa €/m² con las localidades más cercanas de la Comunidad de Madrid</p>
+              </div>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-[#DAD7CD]/55 text-[#344E41]">Entorno próximo</span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-[#DAD7CD] text-slate-500">
+                    <th class="py-2 pr-3 font-semibold">Municipio</th>
+                    <th class="py-2 pr-3 font-semibold">Comarca</th>
+                    <th class="py-2 pr-3 font-semibold text-right">Distancia</th>
+                    <th class="py-2 pr-3 font-semibold text-right">Ref. €/m²</th>
+                    <th class="py-2 font-semibold text-right">vs zona</th>
+                  </tr>
+                </thead>
+                <tbody id="neighbors-body" class="divide-y divide-slate-100 text-slate-700"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- Historial local de tasaciones -->
@@ -679,6 +711,6 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261128-10"></script>
+  <script src="/static/js/app.js?v=20261128-11"></script>
 </body>
 </html>

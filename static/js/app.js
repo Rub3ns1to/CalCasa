@@ -13,19 +13,24 @@
     },
     photos: [], // [{ file, url }]
     districtsData: new Map(), // nombre -> { mediana_m2, barrios: [...] }
+    municipalitiesData: new Map(), // nombre -> { nombre, comarca, mediana_m2, confianza, centroid }
     geo: {
+      municipios: null,
       districts: null,
       barrios: null,
     },
     location: {
+      municipio: "Madrid",
       distrito: "",
       micro_barrio: "",
       barrio_oficial: "",
+      comarca: "Madrid capital",
+      confianza: "alta",
       address: "",
       lat: null,
       lon: null,
     },
-    mapMode: "districts", // "districts" | "barrios"
+    mapMode: "municipios", // "municipios" | "districts" | "barrios"
     focusedDistrict: null,
     search: {
       items: [],
@@ -55,6 +60,7 @@
     modalBenchmarkBody: document.getElementById("modal-benchmark-body"),
     modalImportancesList: document.getElementById("modal-importances-list"),
     form: document.getElementById("appraisal-form"),
+    municipio: document.getElementById("municipio"),
     barrio: document.getElementById("barrio"),
     microBarrio: document.getElementById("micro_barrio"),
     tipoVivienda: document.getElementById("tipo_vivienda"),
@@ -63,6 +69,7 @@
     addressClearBtn: document.getElementById("address-clear-btn"),
     addressSuggestions: document.getElementById("address-suggestions"),
     mapContainer: document.getElementById("madrid-map"),
+    mapModeMunicipiosBtn: document.getElementById("map-mode-municipios"),
     mapModeDistrictsBtn: document.getElementById("map-mode-districts"),
     mapModeBarriosBtn: document.getElementById("map-mode-barrios"),
     mapResetBtn: document.getElementById("map-reset-btn"),
@@ -93,7 +100,9 @@
     emptyState: document.getElementById("empty-state"),
     resultsPanel: document.getElementById("results-panel"),
     warningBanner: document.getElementById("vision-warning-banner"),
+    coverageNoteBanner: document.getElementById("coverage-note-banner"),
     propertySummary: document.getElementById("result-property-summary"),
+    confidencePill: document.getElementById("confidence-pill"),
     comparisonPill: document.getElementById("district-comparison-pill"),
     downloadPdfBtn: document.getElementById("download-pdf-btn"),
     downloadPdfLabel: document.getElementById("download-pdf-label"),
@@ -123,6 +132,8 @@
     improvementsList: document.getElementById("improvements-list"),
     comparablesCard: document.getElementById("comparables-card"),
     comparablesBody: document.getElementById("comparables-body"),
+    neighborsCard: document.getElementById("neighbors-card"),
+    neighborsBody: document.getElementById("neighbors-body"),
     historyCard: document.getElementById("history-card"),
     historyList: document.getElementById("history-list"),
     clearHistoryBtn: document.getElementById("clear-history-btn"),
@@ -294,14 +305,44 @@
 
   function getPriceColor(medianaM2) {
     if (!medianaM2) return "#74C67A";
-    if (medianaM2 >= 7500) return "#D97706";
-    if (medianaM2 >= 5900) return "#E2B74B";
-    if (medianaM2 >= 4500) return "#74C67A";
-    if (medianaM2 >= 3500) return "#40916C";
+    if (medianaM2 >= 6800) return "#D97706";
+    if (medianaM2 >= 4800) return "#E2B74B";
+    if (medianaM2 >= 3400) return "#74C67A";
+    if (medianaM2 >= 2200) return "#40916C";
     return "#2D6A62";
   }
 
-  function getZonePriceInfo(distrito, microBarrio, barrioOficial) {
+  function getMunicipalityInfo(municipio, featureProps = null) {
+    const cached = state.municipalitiesData.get(municipio);
+    if (cached) return cached;
+    if (featureProps) {
+      return {
+        nombre: municipio,
+        comarca: featureProps.comarca || "Comunidad de Madrid",
+        mediana_m2: featureProps.mediana_m2 || null,
+        confianza: featureProps.confianza || "orientativa",
+      };
+    }
+    return {
+      nombre: municipio,
+      comarca: "Comunidad de Madrid",
+      mediana_m2: null,
+      confianza: "orientativa",
+    };
+  }
+
+  function getZonePriceInfo(distrito, microBarrio, barrioOficial, municipio = "Madrid") {
+    if (municipio && municipio !== "Madrid") {
+      const mInfo = getMunicipalityInfo(municipio);
+      return {
+        medianaM2: mInfo.mediana_m2,
+        districtMedianaM2: mInfo.mediana_m2,
+        muestras: 0,
+        comarca: mInfo.comarca,
+        confianza: mInfo.confianza,
+      };
+    }
+
     const distInfo = state.districtsData.get(distrito);
     if (!distInfo) {
       return { medianaM2: null, districtMedianaM2: null, muestras: 0 };
@@ -325,37 +366,65 @@
   }
 
   function updateMapModeButtons() {
-    const isDistricts = state.mapMode === "districts" && !state.focusedDistrict;
-    if (els.mapModeDistrictsBtn && els.mapModeBarriosBtn) {
-      els.mapModeDistrictsBtn.className = isDistricts
-        ? "px-2 py-0.5 rounded-md bg-[#344E41] text-white transition"
-        : "px-2 py-0.5 rounded-md text-[#344E41] hover:bg-white/70 transition";
-      els.mapModeBarriosBtn.className = !isDistricts
-        ? "px-2 py-0.5 rounded-md bg-[#344E41] text-white transition"
-        : "px-2 py-0.5 rounded-md text-[#344E41] hover:bg-white/70 transition";
+    const activeCls = "px-2 py-0.5 rounded-md bg-[#344E41] text-white transition";
+    const idleCls = "px-2 py-0.5 rounded-md text-[#344E41] hover:bg-white/70 transition";
+    const inBarrios = (state.mapMode === "barrios" || Boolean(state.focusedDistrict));
+    const inDistricts = state.mapMode === "districts" && !state.focusedDistrict;
+    const inMunicipios = !inBarrios && !inDistricts;
+
+    if (els.mapModeMunicipiosBtn) {
+      els.mapModeMunicipiosBtn.className = inMunicipios ? activeCls : idleCls;
+    }
+    if (els.mapModeDistrictsBtn) {
+      els.mapModeDistrictsBtn.className = inDistricts ? activeCls : idleCls;
+    }
+    if (els.mapModeBarriosBtn) {
+      els.mapModeBarriosBtn.className = inBarrios ? activeCls : idleCls;
     }
     if (els.mapResetBtn) {
-      const showReset = Boolean(state.focusedDistrict || state.location.lat !== null);
+      const showReset = Boolean(
+        state.focusedDistrict ||
+          state.mapMode !== "municipios" ||
+          state.location.lat !== null ||
+          (state.location.municipio && state.location.municipio !== "Madrid")
+      );
       els.mapResetBtn.classList.toggle("hidden", !showReset);
     }
   }
 
   function updateSelectedZoneUI() {
-    const { distrito, micro_barrio, barrio_oficial, address } = state.location;
+    const { municipio, distrito, micro_barrio, barrio_oficial, address, comarca, confianza } = state.location;
     if (!distrito) {
-      els.selectedZoneTitle.textContent = "Selecciona una zona o busca una calle en Madrid";
+      els.selectedZoneTitle.textContent = "Selecciona un municipio o busca una calle en la Comunidad de Madrid";
       els.selectedZonePrice.textContent = "-- €/m²";
       els.selectedZoneDetail.textContent = "";
       els.useDistrictAvgBtn.classList.add("hidden");
       return;
     }
 
+    if (municipio && municipio !== "Madrid") {
+      const mInfo = getMunicipalityInfo(municipio);
+      const med = mInfo.mediana_m2;
+      const confLbl =
+        (confianza || mInfo.confianza) === "media"
+          ? "Modelo híbrido municipal"
+          : "Estimación orientativa comarcal";
+      els.selectedZoneTitle.textContent = `${municipio} · ${comarca || mInfo.comarca}`;
+      els.selectedZonePrice.textContent = med ? `~${med.toLocaleString("es-ES")} €/m²` : "-- €/m²";
+      const details = [];
+      if (address) details.push(address);
+      details.push(confLbl);
+      els.selectedZoneDetail.textContent = details.join(" · ");
+      els.useDistrictAvgBtn.classList.add("hidden");
+      return;
+    }
+
     const displayBarrio = micro_barrio || barrio_oficial;
-    const info = getZonePriceInfo(distrito, micro_barrio, barrio_oficial);
+    const info = getZonePriceInfo(distrito, micro_barrio, barrio_oficial, "Madrid");
 
     els.selectedZoneTitle.textContent = displayBarrio
       ? `${displayBarrio} · ${distrito}`
-      : `Distrito ${distrito} (media general)`;
+      : `Distrito ${distrito} (Madrid capital)`;
     els.selectedZonePrice.textContent = info.medianaM2
       ? `~${info.medianaM2.toLocaleString("es-ES")} €/m²`
       : "-- €/m²";
@@ -451,6 +520,97 @@
     const showBarrios =
       (state.mapMode === "barrios" || Boolean(state.focusedDistrict)) &&
       Boolean(state.geo.barrios?.features?.length);
+    const showDistricts = state.mapMode === "districts" && !state.focusedDistrict;
+
+    if (!showBarrios && !showDistricts && state.geo.municipios?.features?.length) {
+      mapState.activeLayer = L.geoJSON(state.geo.municipios, {
+        style: (feature) => {
+          const props = feature.properties;
+          const muniName = props.municipio;
+          const info = getMunicipalityInfo(muniName, props);
+          const isSelected = muniName === state.location.municipio;
+          return {
+            color: isSelected ? "#1E293B" : "#FFFFFF",
+            weight: isSelected ? 2.6 : 1.0,
+            opacity: isSelected ? 1 : 0.85,
+            fillColor: getPriceColor(info.mediana_m2),
+            fillOpacity: isSelected ? 0.68 : 0.48,
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const props = feature.properties;
+          const muniName = props.municipio;
+          const info = getMunicipalityInfo(muniName, props);
+          const priceTxt = info.mediana_m2 ? `~${info.mediana_m2.toLocaleString("es-ES")} €/m²` : "";
+          const hint =
+            muniName === "Madrid"
+              ? "Clic para explorar 21 distritos y barrios"
+              : `${info.comarca} · Clic para seleccionar`;
+          layer.bindTooltip(
+            buildMapTooltipContent(`${muniName} · ${priceTxt}`, hint),
+            {
+              sticky: true,
+              className: "calcasa-map-tooltip",
+            }
+          );
+          layer.on({
+            mouseover: (e) => {
+              e.target.setStyle({ weight: 2.4, color: "#1E293B", opacity: 1, fillOpacity: 0.65 });
+            },
+            mouseout: (e) => {
+              mapState.activeLayer?.resetStyle(e.target);
+            },
+            click: (e) => {
+              if (muniName === "Madrid") {
+                if (state.location.municipio !== "Madrid") {
+                  setSelectedLocation({
+                    municipio: "Madrid",
+                    distrito: "Salamanca",
+                    micro_barrio: "Recoletos",
+                    barrio_oficial: "Recoletos",
+                    comarca: "Madrid capital",
+                    confianza: "alta",
+                    address: "",
+                    lat: null,
+                    lon: null,
+                    focusDistrict: false,
+                  });
+                }
+                state.focusedDistrict = null;
+                state.mapMode = "districts";
+                renderMapLayers({ fitToFocus: true });
+                return;
+              }
+              const bounds = e.target.getBounds();
+              setSelectedLocation({
+                municipio: muniName,
+                distrito: muniName,
+                micro_barrio: "",
+                barrio_oficial: "",
+                comarca: info.comarca,
+                confianza: info.confianza,
+                address: "",
+                lat: null,
+                lon: null,
+                focusDistrict: false,
+                flyTo: false,
+              });
+              if (bounds.isValid()) {
+                mapState.map.fitBounds(bounds, { padding: [22, 22], maxZoom: 13, animate: true });
+              }
+            },
+          });
+        },
+      }).addTo(mapState.map);
+
+      if (options.fitToFocus) {
+        const bounds = mapState.activeLayer.getBounds();
+        if (bounds.isValid()) {
+          mapState.map.fitBounds(bounds, { padding: [12, 12], animate: true });
+        }
+      }
+      return;
+    }
 
     if (!showBarrios) {
       if (!state.geo.districts?.features?.length) return;
@@ -598,40 +758,68 @@
     }
   }
 
+  function focusMunicipalityOnMap(municipioName) {
+    if (!mapState.map || !state.geo.municipios?.features?.length) return;
+    const feat = state.geo.municipios.features.find(
+      (f) => f.properties.municipio === municipioName
+    );
+    if (!feat) return;
+    const layer = L.geoJSON(feat);
+    const bounds = layer.getBounds();
+    if (bounds.isValid()) {
+      mapState.map.fitBounds(bounds, { padding: [22, 22], maxZoom: 13, animate: true });
+    }
+  }
+
   function setSelectedLocation({
+    municipio = "Madrid",
     distrito,
     micro_barrio = "",
     barrio_oficial = "",
+    comarca = "",
+    confianza = "",
     address = "",
     lat = null,
     lon = null,
     focusDistrict = false,
     flyTo = false,
     openPinTooltip = false,
+    preserveMapMode = false,
   }) {
+    const cleanMuni = municipio || "Madrid";
+    const mInfo = cleanMuni === "Madrid" ? null : getMunicipalityInfo(cleanMuni);
     state.location = {
-      distrito: distrito || "",
-      micro_barrio: micro_barrio || "",
-      barrio_oficial: barrio_oficial || "",
+      municipio: cleanMuni,
+      distrito: distrito || (cleanMuni === "Madrid" ? "" : cleanMuni),
+      micro_barrio: cleanMuni === "Madrid" ? micro_barrio || "" : "",
+      barrio_oficial: cleanMuni === "Madrid" ? barrio_oficial || "" : "",
+      comarca: comarca || (mInfo ? mInfo.comarca : "Madrid capital"),
+      confianza: confianza || (mInfo ? mInfo.confianza : "alta"),
       address: address || "",
       lat: lat !== null && lat !== undefined ? Number(lat) : null,
       lon: lon !== null && lon !== undefined ? Number(lon) : null,
     };
 
+    if (els.municipio) {
+      els.municipio.value = state.location.municipio;
+    }
     els.barrio.value = state.location.distrito;
     els.microBarrio.value = state.location.micro_barrio;
 
-    if (focusDistrict && state.location.distrito) {
+    if (cleanMuni !== "Madrid") {
+      state.focusedDistrict = null;
+      state.mapMode = "municipios";
+    } else if (!preserveMapMode && focusDistrict && state.location.distrito) {
       state.focusedDistrict = state.location.distrito;
       state.mapMode = "barrios";
     }
 
     updateSelectedZoneUI();
-    renderMapLayers({ fitToFocus: Boolean(focusDistrict && !flyTo) });
+    renderMapLayers({ fitToFocus: Boolean(focusDistrict && !flyTo && cleanMuni === "Madrid") });
     updateMapPin(openPinTooltip);
 
     if (flyTo && state.location.lat !== null && state.location.lon !== null && mapState.map) {
-      const targetZoom = state.location.address ? 16 : 14;
+      const targetZoom = state.location.address ? 16 : cleanMuni === "Madrid" ? 14 : 13;
       mapState.map.setView([state.location.lat, state.location.lon], targetZoom, {
         animate: true,
       });
@@ -669,6 +857,7 @@
     const kindBadges = {
       portal: { text: "Portal", cls: "bg-[#344E41] text-white" },
       street: { text: "Calle", cls: "bg-[#588157] text-white" },
+      municipio: { text: "Municipio", cls: "bg-[#3A5A40] text-white" },
       barrio: { text: "Barrio", cls: "bg-[#A3B18A]/40 text-[#344E41]" },
       distrito: { text: "Distrito", cls: "bg-[#DAD7CD] text-[#344E41]" },
     };
@@ -720,21 +909,27 @@
     }
 
     if (item.distrito && item.lat !== null && item.lon !== null) {
+      const targetMuni = item.municipio || (item.kind === "municipio" ? item.distrito : "Madrid");
       setSelectedLocation({
+        municipio: targetMuni,
         distrito: item.distrito,
-        micro_barrio: item.micro_barrio || "",
-        barrio_oficial: item.barrio_oficial || "",
+        micro_barrio: targetMuni === "Madrid" ? item.micro_barrio || "" : "",
+        barrio_oficial: targetMuni === "Madrid" ? item.barrio_oficial || "" : "",
+        comarca: item.comarca || "",
+        confianza: item.confianza || "",
         address: item.kind === "portal" || item.kind === "street" ? item.label : "",
         lat: item.lat,
         lon: item.lon,
-        focusDistrict: item.kind !== "distrito",
-        flyTo: true,
+        focusDistrict: targetMuni === "Madrid" && item.kind !== "distrito",
+        flyTo: item.kind !== "municipio",
         openPinTooltip: item.kind === "portal" || item.kind === "street",
       });
       if (item.kind === "distrito") {
         state.focusedDistrict = null;
         state.mapMode = "districts";
-        renderMapLayers({ fitToFocus: false });
+        renderMapLayers({ fitToFocus: true });
+      } else if (item.kind === "municipio") {
+        focusMunicipalityOnMap(targetMuni);
       }
       return;
     }
@@ -750,17 +945,21 @@
         const res = await fetch(`/api/geocode/resolve?${params.toString()}`);
         const payload = await res.json();
         if (!res.ok) {
-          showError(payload.detail || "No se pudo ubicar esa calle dentro de Madrid capital.");
+          showError(payload.detail || "No se pudo ubicar esa calle dentro de la Comunidad de Madrid.");
           return;
         }
+        const resolvedMuni = payload.municipio || "Madrid";
         setSelectedLocation({
+          municipio: resolvedMuni,
           distrito: payload.distrito,
-          micro_barrio: payload.micro_barrio || "",
-          barrio_oficial: payload.barrio_oficial || "",
+          micro_barrio: resolvedMuni === "Madrid" ? payload.micro_barrio || "" : "",
+          barrio_oficial: resolvedMuni === "Madrid" ? payload.barrio_oficial || "" : "",
+          comarca: payload.comarca || "",
+          confianza: payload.confianza || "",
           address: payload.address || item.label,
           lat: payload.lat,
           lon: payload.lon,
-          focusDistrict: true,
+          focusDistrict: resolvedMuni === "Madrid",
           flyTo: true,
           openPinTooltip: true,
         });
@@ -999,6 +1198,48 @@
     });
   }
 
+  function renderNeighbors(neighbors) {
+    if (!els.neighborsCard || !els.neighborsBody) return;
+    els.neighborsBody.replaceChildren();
+    if (!neighbors || neighbors.length === 0) {
+      els.neighborsCard.classList.add("hidden");
+      return;
+    }
+    els.neighborsCard.classList.remove("hidden");
+
+    neighbors.forEach((nb) => {
+      const tr = document.createElement("tr");
+      tr.className = "hover:bg-[#F5F4EF]/80";
+
+      const cells = [
+        { text: nb.municipio, cls: "py-2.5 pr-3 font-medium text-[#344E41]" },
+        { text: nb.comarca, cls: "py-2.5 pr-3 text-slate-600" },
+        { text: `${nb.distancia_km.toFixed(1)} km`, cls: "py-2.5 pr-3 text-right" },
+        { text: `${nb.mediana_m2.toLocaleString("es-ES")} €/m²`, cls: "py-2.5 pr-3 text-right font-semibold text-[#344E41]" },
+      ];
+      cells.forEach((c) => {
+        const td = document.createElement("td");
+        td.className = c.cls;
+        td.textContent = c.text;
+        tr.appendChild(td);
+      });
+
+      const diffTd = document.createElement("td");
+      diffTd.className = "py-2.5 text-right";
+      const badge = document.createElement("span");
+      const sign = nb.diferencia_pct > 0 ? "+" : "";
+      badge.className =
+        nb.diferencia_pct >= 0
+          ? "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#A3B18A]/25 text-[#344E41] border border-[#A3B18A]/70"
+          : "inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F5F4EF] text-slate-700 border border-[#DAD7CD]";
+      badge.textContent = `${sign}${nb.diferencia_pct} %`;
+      diffTd.appendChild(badge);
+      tr.appendChild(diffTd);
+
+      els.neighborsBody.appendChild(tr);
+    });
+  }
+
   function loadHistory() {
     try {
       const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -1021,21 +1262,27 @@
   function addToHistory(appraisal) {
     const p = appraisal.propiedad;
     const v = appraisal.valoracion;
+    const pMuni = p.municipio || "Madrid";
     const sameZone =
+      (state.location.municipio || "Madrid") === pMuni &&
       state.location.distrito === p.barrio &&
       (!p.micro_barrio || !state.location.micro_barrio || state.location.micro_barrio === p.micro_barrio);
     const locationSnapshot = {
+      municipio: pMuni,
       distrito: p.barrio,
-      micro_barrio: p.micro_barrio || "",
+      micro_barrio: pMuni === "Madrid" ? p.micro_barrio || "" : "",
       barrio_oficial: sameZone
         ? state.location.barrio_oficial || p.micro_barrio || ""
         : p.micro_barrio || "",
+      comarca: sameZone ? state.location.comarca || "" : "",
+      confianza: v.nivel_confianza || (sameZone ? state.location.confianza || "" : ""),
       address: sameZone ? state.location.address || "" : "",
       lat: sameZone && state.location.lat !== null ? Number(state.location.lat) : null,
       lon: sameZone && state.location.lon !== null ? Number(state.location.lon) : null,
     };
 
     const fingerprint = JSON.stringify([
+      pMuni,
       p.barrio,
       p.micro_barrio || "",
       locationSnapshot.address,
@@ -1075,9 +1322,12 @@
     renderToggles();
 
     const savedLoc = entry.location || null;
-    const distrito = (savedLoc && savedLoc.distrito) || p.barrio || "";
-    const microBarrio = savedLoc ? savedLoc.micro_barrio || "" : p.micro_barrio || "";
-    const barrioOficial = (savedLoc && savedLoc.barrio_oficial) || microBarrio || "";
+    const municipio = (savedLoc && savedLoc.municipio) || p.municipio || "Madrid";
+    const distrito = (savedLoc && savedLoc.distrito) || p.barrio || municipio;
+    const microBarrio =
+      municipio === "Madrid" ? (savedLoc ? savedLoc.micro_barrio || "" : p.micro_barrio || "") : "";
+    const barrioOficial =
+      municipio === "Madrid" ? (savedLoc && savedLoc.barrio_oficial) || microBarrio || "" : "";
     const address = (savedLoc && savedLoc.address) || "";
     const rawLat = savedLoc && savedLoc.lat !== null && savedLoc.lat !== undefined ? Number(savedLoc.lat) : null;
     const rawLon = savedLoc && savedLoc.lon !== null && savedLoc.lon !== undefined ? Number(savedLoc.lon) : null;
@@ -1093,16 +1343,22 @@
 
     if (distrito) {
       setSelectedLocation({
+        municipio,
         distrito,
         micro_barrio: microBarrio,
         barrio_oficial: barrioOficial,
+        comarca: (savedLoc && savedLoc.comarca) || "",
+        confianza: (savedLoc && savedLoc.confianza) || entry.appraisal?.valoracion?.nivel_confianza || "",
         address,
         lat: hasCoords ? rawLat : null,
         lon: hasCoords ? rawLon : null,
-        focusDistrict: true,
+        focusDistrict: municipio === "Madrid",
         flyTo: hasCoords,
         openPinTooltip: hasCoords && Boolean(address),
       });
+      if (municipio !== "Madrid" && !hasCoords) {
+        focusMunicipalityOnMap(municipio);
+      }
     }
 
     renderAppraisalResult(entry.appraisal, { recordHistory: false });
@@ -1120,6 +1376,7 @@
     state.history.forEach((entry, idx) => {
       const p = entry.appraisal.propiedad;
       const v = entry.appraisal.valoracion;
+      const pMuni = p.municipio || "Madrid";
       const row = document.createElement("div");
       row.className =
         "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DAD7CD] bg-[#F5F4EF]/80 px-3.5 py-2.5 text-xs";
@@ -1128,7 +1385,12 @@
       info.className = "min-w-0";
       const title = document.createElement("p");
       title.className = "font-semibold text-[#344E41]";
-      const zone = p.micro_barrio ? `${p.micro_barrio} (${p.barrio})` : p.barrio;
+      const zone =
+        pMuni === "Madrid"
+          ? p.micro_barrio
+            ? `${p.micro_barrio} (${p.barrio})`
+            : p.barrio
+          : pMuni;
       title.textContent = `${p.tipo_vivienda} · ${zone} · ${p.metros_cuadrados} m²`;
       info.appendChild(title);
 
@@ -1201,14 +1463,50 @@
       els.warningBanner.classList.add("hidden");
     }
 
+    if (els.coverageNoteBanner) {
+      if (v.nota_cobertura) {
+        els.coverageNoteBanner.textContent = v.nota_cobertura;
+        els.coverageNoteBanner.classList.remove("hidden");
+      } else {
+        els.coverageNoteBanner.textContent = "";
+        els.coverageNoteBanner.classList.add("hidden");
+      }
+    }
+
+    const pMuni = p.municipio || "Madrid";
     const ascTxt = p.ascensor ? "con ascensor" : "sin ascensor";
-    const ubicacionTxt = p.micro_barrio ? `${p.micro_barrio} (${p.barrio})` : p.barrio;
+    const ubicacionTxt =
+      pMuni === "Madrid"
+        ? p.micro_barrio
+          ? `${p.micro_barrio} (${p.barrio})`
+          : p.barrio
+        : `${pMuni} (C. de Madrid)`;
     els.propertySummary.textContent = `${p.tipo_vivienda} · ${ubicacionTxt} · ${p.metros_cuadrados} m² · ${p.habitaciones} hab · Planta ${p.planta} (${ascTxt})`;
+
+    if (els.confidencePill) {
+      const confMap = {
+        alta: {
+          text: "Confianza alta (Madrid)",
+          cls: "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30",
+        },
+        media: {
+          text: "Híbrido municipal",
+          cls: "text-xs font-semibold px-2.5 py-1 rounded-full bg-[#A3B18A]/25 text-[#F6F5F0] border border-[#A3B18A]/40",
+        },
+        orientativa: {
+          text: "Estimación orientativa",
+          cls: "text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/40",
+        },
+      };
+      const cfg = confMap[v.nivel_confianza || "alta"] || confMap.alta;
+      els.confidencePill.textContent = cfg.text;
+      els.confidencePill.className = cfg.cls;
+    }
 
     if (v.comparativa_barrio_pct !== null && v.comparativa_barrio_pct !== undefined && v.mediana_barrio_m2) {
       els.comparisonPill.classList.remove("hidden");
       const sign = v.comparativa_barrio_pct >= 0 ? "+" : "";
-      const refName = p.micro_barrio || p.barrio;
+      const refName = pMuni === "Madrid" ? p.micro_barrio || p.barrio : pMuni;
       els.comparisonPill.textContent = `${sign}${v.comparativa_barrio_pct} % vs mediana ${refName} (${v.mediana_barrio_m2.toLocaleString("es-ES")} €/m²)`;
       els.comparisonPill.className =
         v.comparativa_barrio_pct >= 0
@@ -1287,8 +1585,9 @@
       "bg-amber-50 border-amber-200 text-amber-900"
     );
 
-    // Testigos comparables reales
+    // Testigos comparables reales o municipios vecinos
     renderComparables(data.comparables || []);
+    renderNeighbors(data.municipios_vecinos || []);
 
     if (options.recordHistory) {
       addToHistory(data);
@@ -1423,7 +1722,9 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       const p = state.lastAppraisal.propiedad;
-      const zone = (p.micro_barrio || p.barrio)
+      const rawZone =
+        p.micro_barrio || ((p.municipio || "Madrid") === "Madrid" ? p.barrio : p.municipio);
+      const zone = rawZone
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()
@@ -1450,13 +1751,17 @@
     initMap();
 
     try {
-      const [healthRes, metaRes, distGeoRes, barriosGeoRes] = await Promise.all([
+      const [healthRes, metaRes, muniGeoRes, distGeoRes, barriosGeoRes] = await Promise.all([
         fetch("/api/health"),
         fetch("/api/metadata"),
+        fetch("/static/geo/madrid_municipios.geojson"),
         fetch("/static/geo/madrid_districts.geojson"),
         fetch("/static/geo/madrid_barrios.geojson"),
       ]);
 
+      if (muniGeoRes.ok) {
+        state.geo.municipios = await muniGeoRes.json();
+      }
       if (distGeoRes.ok) {
         state.geo.districts = await distGeoRes.json();
       }
@@ -1506,28 +1811,43 @@
           });
         });
 
+        (meta.municipalities || []).forEach((m) => {
+          state.municipalitiesData.set(m.nombre, m);
+        });
+
         if (!state.location.distrito) {
           if (state.districtsData.has("Salamanca")) {
             setSelectedLocation({
+              municipio: "Madrid",
               distrito: "Salamanca",
               micro_barrio: "Recoletos",
               barrio_oficial: "Recoletos",
+              preserveMapMode: true,
             });
           } else {
             const firstDist = (meta.districts || [])[0]?.nombre || "Centro";
-            setSelectedLocation({ distrito: firstDist });
+            setSelectedLocation({
+              municipio: "Madrid",
+              distrito: firstDist,
+              preserveMapMode: true,
+            });
           }
+          renderMapLayers({ fitToFocus: true });
         } else {
           const hasCoords = state.location.lat !== null && state.location.lon !== null;
           updateSelectedZoneUI();
-          renderMapLayers({ fitToFocus: Boolean(state.focusedDistrict && !hasCoords) });
+          renderMapLayers({
+            fitToFocus: Boolean((state.focusedDistrict || state.mapMode === "municipios") && !hasCoords),
+          });
           updateMapPin(hasCoords && Boolean(state.location.address));
           if (hasCoords && mapState.map) {
             mapState.map.setView(
               [state.location.lat, state.location.lon],
-              state.location.address ? 16 : 14,
+              state.location.address ? 16 : state.location.municipio === "Madrid" ? 14 : 13,
               { animate: false }
             );
+          } else if (state.location.municipio && state.location.municipio !== "Madrid") {
+            focusMunicipalityOnMap(state.location.municipio);
           }
         }
 
@@ -1590,12 +1910,16 @@
       hideAddressSuggestions();
       if (state.location.distrito) {
         setSelectedLocation({
+          municipio: state.location.municipio || "Madrid",
           distrito: state.location.distrito,
           micro_barrio: state.location.micro_barrio,
           barrio_oficial: state.location.barrio_oficial,
+          comarca: state.location.comarca,
+          confianza: state.location.confianza,
           address: "",
           lat: null,
           lon: null,
+          preserveMapMode: true,
         });
       }
     });
@@ -1611,8 +1935,27 @@
     }
   });
 
+  if (els.mapModeMunicipiosBtn) {
+    els.mapModeMunicipiosBtn.addEventListener("click", () => {
+      state.mapMode = "municipios";
+      state.focusedDistrict = null;
+      renderMapLayers({ fitToFocus: true });
+    });
+  }
+
   if (els.mapModeDistrictsBtn) {
     els.mapModeDistrictsBtn.addEventListener("click", () => {
+      if (state.location.municipio && state.location.municipio !== "Madrid") {
+        setSelectedLocation({
+          municipio: "Madrid",
+          distrito: "Salamanca",
+          micro_barrio: "Recoletos",
+          barrio_oficial: "Recoletos",
+          comarca: "Madrid capital",
+          confianza: "alta",
+          preserveMapMode: true,
+        });
+      }
       state.mapMode = "districts";
       state.focusedDistrict = null;
       renderMapLayers({ fitToFocus: true });
@@ -1621,6 +1964,17 @@
 
   if (els.mapModeBarriosBtn) {
     els.mapModeBarriosBtn.addEventListener("click", () => {
+      if (state.location.municipio && state.location.municipio !== "Madrid") {
+        setSelectedLocation({
+          municipio: "Madrid",
+          distrito: "Salamanca",
+          micro_barrio: "Recoletos",
+          barrio_oficial: "Recoletos",
+          comarca: "Madrid capital",
+          confianza: "alta",
+          preserveMapMode: true,
+        });
+      }
       state.mapMode = "barrios";
       state.focusedDistrict = null;
       renderMapLayers({ fitToFocus: true });
@@ -1629,7 +1983,7 @@
 
   if (els.mapResetBtn) {
     els.mapResetBtn.addEventListener("click", () => {
-      state.mapMode = "districts";
+      state.mapMode = "municipios";
       state.focusedDistrict = null;
       if (state.location.lat !== null) {
         state.location.lat = null;
@@ -1648,12 +2002,16 @@
       state.focusedDistrict = null;
       state.mapMode = "districts";
       setSelectedLocation({
+        municipio: "Madrid",
         distrito: state.location.distrito,
         micro_barrio: "",
         barrio_oficial: "",
+        comarca: "Madrid capital",
+        confianza: "alta",
         address: "",
         lat: null,
         lon: null,
+        preserveMapMode: true,
       });
     });
   }
@@ -1730,6 +2088,7 @@
     }
 
     const formData = new FormData();
+    formData.append("municipio", els.municipio ? els.municipio.value || "Madrid" : "Madrid");
     formData.append("barrio", els.barrio.value);
     if (els.microBarrio.value) {
       formData.append("micro_barrio", els.microBarrio.value);
