@@ -32,6 +32,8 @@ def test_root_serves_html(demo_client: TestClient) -> None:
     assert "app.js?v=" in res.text
     assert "madrid-map" in res.text
     assert "address-search-input" in res.text
+    assert "compare-modal" in res.text
+    assert "open-compare-modal-btn" in res.text
     assert "simulator-card" not in res.text
     assert "no-cache" in res.headers.get("cache-control", "")
 
@@ -55,6 +57,8 @@ def test_static_js_served_with_no_cache(demo_client: TestClient) -> None:
         "renderVisionBadge",
         "initMap",
         "setSelectedLocation",
+        "openCompareModal",
+        "renderCompareModal",
     ):
         assert fn_name in res.text
     assert "updateSimulator" not in res.text

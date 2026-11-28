@@ -1,6 +1,6 @@
 (() => {
   const HISTORY_STORAGE_KEY = "tasador_madrid_history_v1";
-  const MAX_HISTORY_ITEMS = 8;
+  const MAX_HISTORY_ITEMS = 12;
 
   const state = {
     toggles: {
@@ -46,6 +46,9 @@
     modelMeta: null,
     lastAppraisal: null,
     history: [],
+    compareIds: [],
+    compareActiveA: null,
+    compareActiveB: null,
     serverVisionMode: "demo",
     serverVisionModel: "",
     serverHealthLoaded: false,
@@ -53,10 +56,20 @@
 
   const els = {
     visionBadge: document.getElementById("vision-mode-badge"),
+    openCompareModalBtn: document.getElementById("open-compare-modal-btn"),
+    headerCompareLabel: document.getElementById("header-compare-label"),
     openModelModalBtn: document.getElementById("open-model-modal-btn"),
     footerModelModalBtn: document.getElementById("footer-model-modal-btn"),
     closeModelModalBtn: document.getElementById("close-model-modal-btn"),
     modelModal: document.getElementById("model-modal"),
+    compareModal: document.getElementById("compare-modal"),
+    compareCountPill: document.getElementById("compare-count-pill"),
+    compareSwapBtn: document.getElementById("compare-swap-btn"),
+    closeCompareModalBtn: document.getElementById("close-compare-modal-btn"),
+    compareSelectA: document.getElementById("compare-select-a"),
+    compareSelectB: document.getElementById("compare-select-b"),
+    compareInsights: document.getElementById("compare-insights"),
+    compareColumns: document.getElementById("compare-columns"),
     modalDatasetSubtitle: document.getElementById("modal-dataset-subtitle"),
     modalKpis: document.getElementById("modal-kpis"),
     modalBenchmarkBody: document.getElementById("modal-benchmark-body"),
@@ -144,6 +157,7 @@
     neighborsBody: document.getElementById("neighbors-body"),
     historyCard: document.getElementById("history-card"),
     historyList: document.getElementById("history-list"),
+    historyCompareBtn: document.getElementById("history-compare-btn"),
     clearHistoryBtn: document.getElementById("clear-history-btn"),
     metricsFooter: document.getElementById("model-metrics-footer"),
   };
@@ -1520,6 +1534,27 @@
   }
 
   function renderHistory() {
+    const validIds = new Set(state.history.map((e) => e.id));
+    state.compareIds = state.compareIds.filter((id) => validIds.has(id));
+
+    const canCompare = state.history.length >= 2;
+    const selectedTwo = state.compareIds.length === 2;
+    if (els.openCompareModalBtn) {
+      els.openCompareModalBtn.classList.toggle("hidden", !canCompare);
+    }
+    if (els.headerCompareLabel) {
+      els.headerCompareLabel.textContent = selectedTwo
+        ? "Comparar A vs B"
+        : `Comparar (${state.history.length})`;
+    }
+    if (els.historyCompareBtn) {
+      els.historyCompareBtn.classList.toggle("hidden", !canCompare);
+      const span = els.historyCompareBtn.querySelector("span");
+      if (span) {
+        span.textContent = selectedTwo ? "Comparar A vs B" : "Comparar viviendas";
+      }
+    }
+
     els.historyList.replaceChildren();
     if (!state.history.length) {
       els.historyCard.classList.add("hidden");
@@ -1566,6 +1601,37 @@
       const actions = document.createElement("div");
       actions.className = "flex items-center gap-1.5";
 
+      if (canCompare) {
+        const cmpIdx = state.compareIds.indexOf(entry.id);
+        const cmpBtn = document.createElement("button");
+        cmpBtn.type = "button";
+        if (cmpIdx === 0) {
+          cmpBtn.className =
+            "px-2.5 py-1 rounded-lg bg-[#344E41] text-white font-semibold transition";
+          cmpBtn.textContent = "A ✓";
+        } else if (cmpIdx === 1) {
+          cmpBtn.className =
+            "px-2.5 py-1 rounded-lg bg-[#588157] text-white font-semibold transition";
+          cmpBtn.textContent = "B ✓";
+        } else {
+          cmpBtn.className =
+            "px-2.5 py-1 rounded-lg border border-[#DAD7CD] bg-white hover:bg-[#EDF4EB] text-[#344E41] font-medium transition";
+          cmpBtn.textContent = "Comparar";
+        }
+        cmpBtn.addEventListener("click", () => {
+          const existingIdx = state.compareIds.indexOf(entry.id);
+          if (existingIdx !== -1) {
+            state.compareIds.splice(existingIdx, 1);
+          } else if (state.compareIds.length < 2) {
+            state.compareIds.push(entry.id);
+          } else {
+            state.compareIds = [state.compareIds[1], entry.id];
+          }
+          renderHistory();
+        });
+        actions.appendChild(cmpBtn);
+      }
+
       const loadBtn = document.createElement("button");
       loadBtn.type = "button";
       loadBtn.className =
@@ -1582,9 +1648,18 @@
         "h-6 w-6 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center transition";
       delBtn.textContent = "×";
       delBtn.addEventListener("click", () => {
+        const removedId = state.history[idx]?.id;
         state.history.splice(idx, 1);
+        state.compareIds = state.compareIds.filter((id) => id !== removedId);
         saveHistory();
         renderHistory();
+        if (els.compareModal && !els.compareModal.classList.contains("hidden")) {
+          if (state.history.length < 2) {
+            closeCompareModal();
+          } else {
+            openCompareModal();
+          }
+        }
       });
 
       actions.appendChild(loadBtn);
@@ -1865,16 +1940,21 @@
     els.modelModal.classList.add("hidden");
   }
 
-  async function downloadPdfReport() {
-    if (!state.lastAppraisal) return;
-    els.downloadPdfBtn.disabled = true;
-    els.downloadPdfLabel.textContent = "Generando PDF...";
+  async function downloadPdfForAppraisal(
+    appraisal,
+    btnEl = els.downloadPdfBtn,
+    labelEl = els.downloadPdfLabel,
+    defaultLabel = "Descargar informe PDF"
+  ) {
+    if (!appraisal) return;
+    if (btnEl) btnEl.disabled = true;
+    if (labelEl) labelEl.textContent = "Generando PDF...";
 
     try {
       const response = await fetch("/api/report/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(state.lastAppraisal),
+        body: JSON.stringify(appraisal),
       });
       if (!response.ok) {
         showError("No se pudo generar el informe PDF.");
@@ -1883,7 +1963,7 @@
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const p = state.lastAppraisal.propiedad;
+      const p = appraisal.propiedad;
       const rawZone =
         p.micro_barrio || ((p.municipio || "Madrid") === "Madrid" ? p.barrio : p.municipio);
       const zone = rawZone
@@ -1901,8 +1981,467 @@
     } catch (_err) {
       showError("Error de red al descargar el informe PDF.");
     } finally {
-      els.downloadPdfBtn.disabled = false;
-      els.downloadPdfLabel.textContent = "Descargar informe PDF";
+      if (btnEl) btnEl.disabled = false;
+      if (labelEl) labelEl.textContent = defaultLabel;
+    }
+  }
+
+  async function downloadPdfReport() {
+    await downloadPdfForAppraisal(
+      state.lastAppraisal,
+      els.downloadPdfBtn,
+      els.downloadPdfLabel,
+      "Descargar informe PDF"
+    );
+  }
+
+  function formatEntryZone(entry) {
+    const p = entry.appraisal.propiedad;
+    const pMuni = p.municipio || "Madrid";
+    if (pMuni === "Madrid") {
+      return p.micro_barrio ? `${p.micro_barrio} (${p.barrio})` : p.barrio;
+    }
+    return pMuni;
+  }
+
+  function formatHistoryOptionLabel(entry, prefix) {
+    const p = entry.appraisal.propiedad;
+    const zone = formatEntryZone(entry);
+    const shortAddr = entry.location?.address
+      ? ` · ${String(entry.location.address).split(",")[0].trim()}`
+      : "";
+    return `${prefix}: ${p.tipo_vivienda} · ${zone}${shortAddr} · ${p.metros_cuadrados} m²`;
+  }
+
+  function buildCompareColumn(entry, otherEntry, slotLetter) {
+    const p = entry.appraisal.propiedad;
+    const v = entry.appraisal.valoracion;
+    const vis = entry.appraisal.analisis_visual;
+    const otherP = otherEntry.appraisal.propiedad;
+    const otherV = otherEntry.appraisal.valoracion;
+
+    const col = document.createElement("div");
+    col.className = "flex flex-col gap-3.5 h-full";
+
+    // 1. Tarjeta Hero verde pino
+    const hero = document.createElement("div");
+    hero.className = "bg-[#344E41] text-white rounded-2xl p-4 sm:p-5 space-y-2.5 shadow-sm";
+
+    const zone = formatEntryZone(entry);
+    const topMeta = document.createElement("div");
+    topMeta.className = "flex flex-wrap items-center justify-between gap-2";
+
+    const slotBadge = document.createElement("span");
+    slotBadge.className =
+      "text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-[#A3B18A]/25 text-[#F6F5F0] border border-[#A3B18A]/45";
+    slotBadge.textContent = `Vivienda ${slotLetter}`;
+    topMeta.appendChild(slotBadge);
+
+    const subtitle = document.createElement("span");
+    subtitle.className = "text-xs text-[#DAD7CD] font-medium truncate";
+    subtitle.textContent = `${p.tipo_vivienda} · ${zone} · ${p.metros_cuadrados} m² · ${p.habitaciones} hab`;
+    topMeta.appendChild(subtitle);
+    hero.appendChild(topMeta);
+
+    if (entry.location?.address) {
+      const addr = document.createElement("p");
+      addr.className = "text-[11px] text-[#A3B18A] truncate";
+      addr.textContent = entry.location.address;
+      hero.appendChild(addr);
+    }
+
+    const priceVal = document.createElement("p");
+    priceVal.className = "text-2xl sm:text-3xl font-bold tracking-tight";
+    priceVal.textContent = formatEur(v.precio_ajustado);
+    hero.appendChild(priceVal);
+
+    const rangeTxt = document.createElement("p");
+    rangeTxt.className = "text-xs text-[#DAD7CD]";
+    rangeTxt.textContent = `Rango: ${formatEur(v.rango_min)} – ${formatEur(v.rango_max)} (±${v.banda_incertidumbre_pct} %)`;
+    hero.appendChild(rangeTxt);
+
+    const bottomRow = document.createElement("div");
+    bottomRow.className =
+      "pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs";
+
+    const m2Left = document.createElement("div");
+    m2Left.className = "flex items-center gap-2";
+    const m2Val = document.createElement("span");
+    m2Val.className = "font-bold text-white";
+    m2Val.textContent = `${v.precio_m2_estimado.toLocaleString("es-ES")} €/m²`;
+    m2Left.appendChild(m2Val);
+
+    if (v.precio_m2_estimado < otherV.precio_m2_estimado) {
+      const bestM2 = document.createElement("span");
+      bestM2.className =
+        "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#A3B18A] text-[#344E41]";
+      bestM2.textContent = "Mejor €/m²";
+      m2Left.appendChild(bestM2);
+    }
+    bottomRow.appendChild(m2Left);
+
+    if (v.comparativa_barrio_pct !== null && v.comparativa_barrio_pct !== undefined) {
+      const compSpan = document.createElement("span");
+      const sign = v.comparativa_barrio_pct >= 0 ? "+" : "";
+      compSpan.className = "text-[11px] text-[#DAD7CD]";
+      compSpan.textContent = `${sign}${v.comparativa_barrio_pct} % vs su zona`;
+      bottomRow.appendChild(compSpan);
+    }
+
+    hero.appendChild(bottomRow);
+    col.appendChild(hero);
+
+    // 2. Tarjeta blanca de detalle y acciones
+    const detail = document.createElement("div");
+    detail.className =
+      "bg-white rounded-2xl border border-[#DAD7CD] p-4 sm:p-5 space-y-4 flex-1 flex flex-col justify-between";
+
+    const upper = document.createElement("div");
+    upper.className = "space-y-4";
+
+    // Mini desglose ML + Visual
+    const splitBox = document.createElement("div");
+    splitBox.className = "grid grid-cols-2 gap-2.5";
+
+    const baseCard = document.createElement("div");
+    baseCard.className = "rounded-xl bg-[#F5F4EF] border border-[#DAD7CD]/70 px-3 py-2";
+    const baseLbl = document.createElement("p");
+    baseLbl.className = "text-[11px] text-slate-500";
+    baseLbl.textContent = "Precio base ML";
+    const baseNum = document.createElement("p");
+    baseNum.className = "text-xs sm:text-sm font-bold text-[#344E41] mt-0.5";
+    baseNum.textContent = formatEur(v.precio_base);
+    baseCard.appendChild(baseLbl);
+    baseCard.appendChild(baseNum);
+
+    const visCard = document.createElement("div");
+    visCard.className = "rounded-xl bg-[#F5F4EF] border border-[#DAD7CD]/70 px-3 py-2";
+    const visLbl = document.createElement("p");
+    visLbl.className = "text-[11px] text-slate-500";
+    visLbl.textContent = "Ajuste visual IA";
+    const visNum = document.createElement("p");
+    const vSign = v.ajuste_visual_pct > 0 ? "+" : "";
+    visNum.className =
+      "text-xs sm:text-sm font-bold mt-0.5 " +
+      (v.ajuste_visual_pct > 0
+        ? "text-emerald-700"
+        : v.ajuste_visual_pct < 0
+        ? "text-rose-600"
+        : "text-[#344E41]");
+    visNum.textContent = `${vSign}${v.ajuste_visual_pct} % (${vSign}${formatEur(v.ajuste_visual_eur)})`;
+    visCard.appendChild(visLbl);
+    visCard.appendChild(visNum);
+
+    splitBox.appendChild(baseCard);
+    splitBox.appendChild(visCard);
+    upper.appendChild(splitBox);
+
+    // Bloque Características y extras
+    const specBlock = document.createElement("div");
+    specBlock.className = "space-y-2.5";
+    const specTitle = document.createElement("h3");
+    specTitle.className = "text-xs font-bold uppercase tracking-wide text-[#344E41]";
+    specTitle.textContent = "Características y extras";
+    specBlock.appendChild(specTitle);
+
+    const isChalet = p.tipo_vivienda === "Casa o chalet";
+    const confTextMap = {
+      alta: "Alta (Madrid capital)",
+      media: "Híbrido municipal",
+      orientativa: "Orientativa comarcal",
+    };
+
+    const rowsData = [
+      {
+        label: "Superficie",
+        value: `${p.metros_cuadrados} m²`,
+        highlight: p.metros_cuadrados > otherP.metros_cuadrados,
+      },
+      {
+        label: "Habitaciones y baños",
+        value: `${p.habitaciones} hab · ${p.banos} baños`,
+        highlight: false,
+      },
+      isChalet
+        ? {
+            label: "Parcela / jardín",
+            value:
+              p.metros_parcela && Number(p.metros_parcela) > 0
+                ? `${Math.round(Number(p.metros_parcela))} m²`
+                : "Sin indicar",
+            highlight: Number(p.metros_parcela || 0) > Number(otherP.metros_parcela || 0),
+          }
+        : {
+            label: "Planta",
+            value: `${p.planta === 0 ? "Bajo" : `${p.planta}ª`} · ${
+              p.ascensor ? "con ascensor" : "sin ascensor"
+            }`,
+            highlight: false,
+          },
+      {
+        label: "Fiabilidad",
+        value: confTextMap[v.nivel_confianza || "alta"] || "Alta",
+        highlight: false,
+      },
+    ];
+
+    const specTable = document.createElement("div");
+    specTable.className = "divide-y divide-slate-100 text-xs";
+    rowsData.forEach((item) => {
+      const r = document.createElement("div");
+      r.className = "py-1.5 flex items-center justify-between gap-2";
+      const k = document.createElement("span");
+      k.className = "text-slate-500";
+      k.textContent = item.label;
+      const valEl = document.createElement("span");
+      valEl.className = item.highlight
+        ? "font-bold text-[#3A5A40]"
+        : "font-semibold text-[#344E41]";
+      valEl.textContent = item.value;
+      r.appendChild(k);
+      r.appendChild(valEl);
+      specTable.appendChild(r);
+    });
+    specBlock.appendChild(specTable);
+
+    // Píldoras de extras activos (respetando reglas de chalet)
+    const extraPairs = [];
+    if (!isChalet) {
+      if (p.ascensor) extraPairs.push("Ascensor");
+      if (p.exterior) extraPairs.push("Exterior");
+    }
+    if (p.urbanizacion) extraPairs.push("Urbanización");
+    if (p.piscina) {
+      extraPairs.push(isChalet && !p.urbanizacion ? "Piscina privada" : "Piscina");
+    }
+    if (p.terraza) extraPairs.push("Terraza");
+    if (p.garaje) extraPairs.push("Garaje");
+    if (p.aire_acondicionado) extraPairs.push("Aire acond.");
+    if (p.trastero) extraPairs.push("Trastero");
+
+    const extrasWrap = document.createElement("div");
+    extrasWrap.className = "flex flex-wrap gap-1.5 pt-1";
+    if (extraPairs.length) {
+      extraPairs.forEach((lbl) => {
+        const pill = document.createElement("span");
+        pill.className =
+          "px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EDF4EB] text-[#344E41] border border-[#A3B18A]/70";
+        pill.textContent = lbl;
+        extrasWrap.appendChild(pill);
+      });
+    } else {
+      const nonePill = document.createElement("span");
+      nonePill.className = "text-[11px] text-slate-400";
+      nonePill.textContent = "Sin extras adicionales marcados";
+      extrasWrap.appendChild(nonePill);
+    }
+    specBlock.appendChild(extrasWrap);
+    upper.appendChild(specBlock);
+
+    // Bloque Auditoría visual IA
+    const visBlock = document.createElement("div");
+    visBlock.className = "space-y-2 pt-3 border-t border-[#DAD7CD]/60";
+
+    const visHeader = document.createElement("div");
+    visHeader.className = "flex flex-wrap items-center justify-between gap-2";
+    const visTitle = document.createElement("h3");
+    visTitle.className = "text-xs font-bold uppercase tracking-wide text-[#344E41]";
+    visTitle.textContent = "Auditoría visual IA";
+    visHeader.appendChild(visTitle);
+
+    const scorePill = document.createElement("span");
+    const betterVisual = v.score_visual_ponderado > otherV.score_visual_ponderado;
+    scorePill.className = betterVisual
+      ? "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#344E41] text-white"
+      : "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5F4EF] text-[#344E41] border border-[#DAD7CD]";
+    scorePill.textContent = `${vis.estado_general} · ${v.score_visual_ponderado} / 10`;
+    visHeader.appendChild(scorePill);
+    visBlock.appendChild(visHeader);
+
+    const barsList = document.createElement("div");
+    barsList.className = "space-y-2 pt-0.5";
+    [
+      { label: "Reforma", val: vis.reforma, barCls: "bg-[#344E41]" },
+      { label: "Calidades", val: vis.calidades, barCls: "bg-[#588157]" },
+      { label: "Luminosidad", val: vis.luminosidad, barCls: "bg-amber-500" },
+    ].forEach((metric) => {
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-2.5 text-xs";
+      const lbl = document.createElement("span");
+      lbl.className = "w-20 text-slate-600 shrink-0";
+      lbl.textContent = metric.label;
+      const track = document.createElement("div");
+      track.className = "flex-1 h-2 rounded-full bg-[#DAD7CD]/45 overflow-hidden";
+      const fill = document.createElement("div");
+      fill.className = `h-full rounded-full ${metric.barCls}`;
+      fill.style.width = `${Math.max(5, Math.min(100, Number(metric.val || 0) * 10))}%`;
+      track.appendChild(fill);
+      const valSpan = document.createElement("span");
+      valSpan.className = "w-10 text-right font-semibold text-[#344E41] shrink-0";
+      valSpan.textContent = `${metric.val}/10`;
+      row.appendChild(lbl);
+      row.appendChild(track);
+      row.appendChild(valSpan);
+      barsList.appendChild(row);
+    });
+    visBlock.appendChild(barsList);
+    upper.appendChild(visBlock);
+
+    detail.appendChild(upper);
+
+    // Acciones inferiores
+    const actionsRow = document.createElement("div");
+    actionsRow.className = "grid grid-cols-2 gap-2.5 pt-3 border-t border-[#DAD7CD]/60";
+
+    const loadBtn = document.createElement("button");
+    loadBtn.type = "button";
+    loadBtn.className =
+      "px-3 py-2 rounded-xl border border-[#DAD7CD] bg-white hover:bg-[#F5F4EF] text-xs font-semibold text-[#344E41] transition";
+    loadBtn.textContent = "Ver en tasador";
+    loadBtn.addEventListener("click", () => {
+      closeCompareModal();
+      restoreHistoryEntry(entry);
+    });
+
+    const pdfBtn = document.createElement("button");
+    pdfBtn.type = "button";
+    pdfBtn.className =
+      "px-3 py-2 rounded-xl bg-[#588157] hover:bg-[#3A5A40] text-white text-xs font-semibold transition disabled:opacity-60";
+    const pdfLabel = document.createElement("span");
+    pdfLabel.textContent = "Descargar PDF";
+    pdfBtn.appendChild(pdfLabel);
+    pdfBtn.addEventListener("click", () => {
+      downloadPdfForAppraisal(entry.appraisal, pdfBtn, pdfLabel, "Descargar PDF");
+    });
+
+    actionsRow.appendChild(loadBtn);
+    actionsRow.appendChild(pdfBtn);
+    detail.appendChild(actionsRow);
+
+    col.appendChild(detail);
+    return col;
+  }
+
+  function renderCompareModal() {
+    if (!els.compareModal || state.history.length < 2) return;
+
+    const entryA =
+      state.history.find((e) => e.id === state.compareActiveA) || state.history[0];
+    let entryB =
+      state.history.find((e) => e.id === state.compareActiveB && e.id !== entryA.id) ||
+      state.history.find((e) => e.id !== entryA.id);
+    if (!entryA || !entryB) return;
+
+    state.compareActiveA = entryA.id;
+    state.compareActiveB = entryB.id;
+
+    if (els.compareCountPill) {
+      els.compareCountPill.textContent = `Historial · ${state.history.length} tasaciones`;
+    }
+
+    // Rellenar selectores A y B
+    if (els.compareSelectA) {
+      els.compareSelectA.replaceChildren();
+      state.history.forEach((entry) => {
+        const opt = document.createElement("option");
+        opt.value = String(entry.id);
+        opt.textContent = formatHistoryOptionLabel(entry, "Vivienda A");
+        opt.selected = entry.id === entryA.id;
+        els.compareSelectA.appendChild(opt);
+      });
+    }
+    if (els.compareSelectB) {
+      els.compareSelectB.replaceChildren();
+      state.history.forEach((entry) => {
+        const opt = document.createElement("option");
+        opt.value = String(entry.id);
+        opt.textContent = formatHistoryOptionLabel(entry, "Vivienda B");
+        opt.selected = entry.id === entryB.id;
+        els.compareSelectB.appendChild(opt);
+      });
+    }
+
+    // Píldoras de resumen comparativo
+    if (els.compareInsights) {
+      els.compareInsights.replaceChildren();
+      const vA = entryA.appraisal.valoracion;
+      const vB = entryB.appraisal.valoracion;
+      const pA = entryA.appraisal.propiedad;
+      const pB = entryB.appraisal.propiedad;
+
+      const pills = [];
+      const diffTotal = Math.abs(vA.precio_ajustado - vB.precio_ajustado);
+      if (diffTotal > 0) {
+        const cheaper = vA.precio_ajustado < vB.precio_ajustado ? "Vivienda A" : "Vivienda B";
+        pills.push(`Más económica: ${cheaper} (−${formatEur(diffTotal)})`);
+      } else {
+        pills.push("Mismo precio estimado");
+      }
+
+      if (vA.precio_m2_estimado !== vB.precio_m2_estimado) {
+        const cheaperM2 =
+          vA.precio_m2_estimado < vB.precio_m2_estimado ? "Vivienda A" : "Vivienda B";
+        const minM2 = Math.min(vA.precio_m2_estimado, vB.precio_m2_estimado);
+        const maxM2 = Math.max(vA.precio_m2_estimado, vB.precio_m2_estimado);
+        pills.push(
+          `Menor €/m²: ${cheaperM2} (${minM2.toLocaleString("es-ES")} vs ${maxM2.toLocaleString("es-ES")} €/m²)`
+        );
+      }
+
+      const diffM2 = Math.abs(pA.metros_cuadrados - pB.metros_cuadrados);
+      if (diffM2 >= 1) {
+        const bigger = pA.metros_cuadrados > pB.metros_cuadrados ? "Vivienda A" : "Vivienda B";
+        pills.push(`Más superficie: +${Math.round(diffM2)} m² (${bigger})`);
+      }
+
+      if (vA.score_visual_ponderado !== vB.score_visual_ponderado) {
+        const betterVis =
+          vA.score_visual_ponderado > vB.score_visual_ponderado ? "Vivienda A" : "Vivienda B";
+        const bestScore = Math.max(vA.score_visual_ponderado, vB.score_visual_ponderado);
+        pills.push(`Mejor auditoría IA: ${betterVis} (${bestScore}/10)`);
+      }
+
+      pills.forEach((text) => {
+        const pill = document.createElement("span");
+        pill.className =
+          "inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#EDF4EB] text-[#344E41] border border-[#A3B18A]/75";
+        pill.textContent = text;
+        els.compareInsights.appendChild(pill);
+      });
+    }
+
+    if (els.compareColumns) {
+      els.compareColumns.replaceChildren();
+      els.compareColumns.appendChild(buildCompareColumn(entryA, entryB, "A"));
+      els.compareColumns.appendChild(buildCompareColumn(entryB, entryA, "B"));
+    }
+  }
+
+  function openCompareModal(idA = null, idB = null) {
+    if (!els.compareModal || state.history.length < 2) return;
+    const pickedA =
+      idA || (state.compareIds.length >= 1 ? state.compareIds[0] : state.history[0].id);
+    const resolvedA = state.history.some((e) => e.id === pickedA)
+      ? pickedA
+      : state.history[0].id;
+
+    let pickedB =
+      idB ||
+      (state.compareIds.length >= 2 ? state.compareIds[1] : null) ||
+      state.history.find((e) => e.id !== resolvedA)?.id;
+    if (!pickedB || pickedB === resolvedA || !state.history.some((e) => e.id === pickedB)) {
+      pickedB = state.history.find((e) => e.id !== resolvedA)?.id || state.history[1].id;
+    }
+
+    state.compareActiveA = resolvedA;
+    state.compareActiveB = pickedB;
+    renderCompareModal();
+    els.compareModal.classList.remove("hidden");
+  }
+
+  function closeCompareModal() {
+    if (els.compareModal) {
+      els.compareModal.classList.add("hidden");
     }
   }
 
@@ -2230,9 +2769,58 @@
 
   els.clearHistoryBtn.addEventListener("click", () => {
     state.history = [];
+    state.compareIds = [];
+    state.compareActiveA = null;
+    state.compareActiveB = null;
     saveHistory();
     renderHistory();
+    closeCompareModal();
   });
+
+  if (els.openCompareModalBtn) {
+    els.openCompareModalBtn.addEventListener("click", () => openCompareModal());
+  }
+  if (els.historyCompareBtn) {
+    els.historyCompareBtn.addEventListener("click", () => openCompareModal());
+  }
+  if (els.closeCompareModalBtn) {
+    els.closeCompareModalBtn.addEventListener("click", closeCompareModal);
+  }
+  if (els.compareModal) {
+    els.compareModal.addEventListener("click", (e) => {
+      if (e.target === els.compareModal) {
+        closeCompareModal();
+      }
+    });
+  }
+  if (els.compareSwapBtn) {
+    els.compareSwapBtn.addEventListener("click", () => {
+      const prevA = state.compareActiveA;
+      state.compareActiveA = state.compareActiveB;
+      state.compareActiveB = prevA;
+      renderCompareModal();
+    });
+  }
+  if (els.compareSelectA) {
+    els.compareSelectA.addEventListener("change", (e) => {
+      const nextA = Number(e.target.value);
+      if (nextA === state.compareActiveB) {
+        state.compareActiveB = state.compareActiveA;
+      }
+      state.compareActiveA = nextA;
+      renderCompareModal();
+    });
+  }
+  if (els.compareSelectB) {
+    els.compareSelectB.addEventListener("change", (e) => {
+      const nextB = Number(e.target.value);
+      if (nextB === state.compareActiveA) {
+        state.compareActiveA = state.compareActiveB;
+      }
+      state.compareActiveB = nextB;
+      renderCompareModal();
+    });
+  }
 
   els.openModelModalBtn.addEventListener("click", openModelModal);
   els.footerModelModalBtn.addEventListener("click", openModelModal);
@@ -2243,8 +2831,12 @@
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.modelModal.classList.contains("hidden")) {
-      closeModelModal();
+    if (e.key === "Escape") {
+      if (els.compareModal && !els.compareModal.classList.contains("hidden")) {
+        closeCompareModal();
+      } else if (!els.modelModal.classList.contains("hidden")) {
+        closeModelModal();
+      }
     }
   });
 

@@ -112,6 +112,12 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
+        <button id="open-compare-modal-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#344E41] hover:bg-[#3A5A40] text-white transition">
+          <svg class="w-3.5 h-3.5 text-[#A3B18A]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+          </svg>
+          <span id="header-compare-label">Comparar</span>
+        </button>
         <button id="open-model-modal-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white hover:bg-[#F5F4EF] text-[#344E41] border border-[#DAD7CD] transition">
           <svg class="w-3.5 h-3.5 text-[#588157]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
@@ -665,14 +671,22 @@
 
         <!-- Historial local de tasaciones -->
         <div id="history-card" class="hidden bg-white rounded-2xl border border-[#DAD7CD] shadow-sm p-5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-semibold text-[#344E41]">Historial de tasaciones recientes</h3>
               <p class="text-xs text-slate-500">Guardado localmente en tu navegador para comparar inmuebles sin gastar créditos</p>
             </div>
-            <button id="clear-history-btn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
-              Limpiar historial
-            </button>
+            <div class="flex items-center gap-2.5">
+              <button id="history-compare-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#344E41] hover:bg-[#3A5A40] text-white text-xs font-semibold transition">
+                <svg class="w-3.5 h-3.5 text-[#A3B18A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                </svg>
+                <span>Comparar viviendas</span>
+              </button>
+              <button id="clear-history-btn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
+                Limpiar historial
+              </button>
+            </div>
           </div>
           <div id="history-list" class="space-y-2"></div>
         </div>
@@ -734,6 +748,41 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261128-13"></script>
+  <!-- Modal: Comparador de viviendas lado a lado -->
+  <div id="compare-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#344E41]/45 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
+    <div class="bg-[#F6F5F0] rounded-2xl border border-[#DAD7CD] shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 id="compare-modal-title" class="text-lg sm:text-xl font-bold text-[#344E41]">Comparativa de viviendas</h2>
+          <span id="compare-count-pill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EDF4EB] text-[#344E41] border border-[#A3B18A]/70">
+            Historial · 2 seleccionadas
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="compare-swap-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DAD7CD] bg-white hover:bg-[#F5F4EF] text-xs font-semibold text-[#344E41] transition">
+            <span>⇄</span>
+            <span>Intercambiar</span>
+          </button>
+          <button id="close-compare-modal-btn" type="button" aria-label="Cerrar comparativa" class="h-8 w-8 rounded-lg border border-[#DAD7CD] bg-white text-slate-500 hover:text-[#344E41] hover:bg-[#F5F4EF] flex items-center justify-center text-lg leading-none transition">
+            ×
+          </button>
+        </div>
+      </div>
+
+      <!-- Selectores A vs B -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <select id="compare-select-a" aria-label="Seleccionar Vivienda A" class="w-full rounded-xl border border-[#DAD7CD] bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-[#344E41] focus:outline-none focus:ring-2 focus:ring-[#588157]"></select>
+        <select id="compare-select-b" aria-label="Seleccionar Vivienda B" class="w-full rounded-xl border border-[#DAD7CD] bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-[#344E41] focus:outline-none focus:ring-2 focus:ring-[#588157]"></select>
+      </div>
+
+      <!-- Píldoras de resumen comparativo -->
+      <div id="compare-insights" class="flex flex-wrap gap-2"></div>
+
+      <!-- Columnas paralelas A vs B -->
+      <div id="compare-columns" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js?v=20261128-14"></script>
 </body>
 </html>
