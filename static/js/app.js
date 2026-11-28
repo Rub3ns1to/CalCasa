@@ -2,54 +2,6 @@
   const HISTORY_STORAGE_KEY = "tasador_madrid_history_v1";
   const MAX_HISTORY_ITEMS = 8;
 
-  const PRESETS = {
-    salamanca: {
-      barrio: "Salamanca",
-      micro_barrio: "Recoletos",
-      tipo_vivienda: "Ático",
-      metros_cuadrados: 128,
-      habitaciones: 3,
-      banos: 2,
-      planta: 6,
-      ascensor: true,
-      exterior: true,
-      terraza: true,
-      garaje: false,
-      aire_acondicionado: true,
-      trastero: true,
-    },
-    arganzuela: {
-      barrio: "Arganzuela",
-      micro_barrio: "Delicias",
-      tipo_vivienda: "Piso",
-      metros_cuadrados: 92,
-      habitaciones: 3,
-      banos: 2,
-      planta: 3,
-      ascensor: true,
-      exterior: true,
-      terraza: false,
-      garaje: true,
-      aire_acondicionado: true,
-      trastero: false,
-    },
-    vallecas: {
-      barrio: "Puente de Vallecas",
-      micro_barrio: "Numancia",
-      tipo_vivienda: "Piso",
-      metros_cuadrados: 68,
-      habitaciones: 2,
-      banos: 1,
-      planta: 4,
-      ascensor: false,
-      exterior: true,
-      terraza: false,
-      garaje: false,
-      aire_acondicionado: false,
-      trastero: false,
-    },
-  };
-
   const state = {
     toggles: {
       ascensor: true,
@@ -123,7 +75,6 @@
     habitaciones: document.getElementById("habitaciones"),
     banos: document.getElementById("banos"),
     toggleBtns: document.querySelectorAll(".toggle-btn"),
-    presetBtns: document.querySelectorAll(".preset-btn"),
     dropZone: document.getElementById("drop-zone"),
     photoInput: document.getElementById("photo-input"),
     photoLimitLabel: document.getElementById("photo-limit-label"),
@@ -370,30 +321,6 @@
       districtMedianaM2: distInfo.mediana_m2,
       muestras: 0,
     };
-  }
-
-  function findZoneCentroid(distrito, microBarrio, barrioOficial) {
-    const target = (microBarrio || barrioOficial || "").toLowerCase();
-    if (target && state.geo.barrios?.features) {
-      const feat = state.geo.barrios.features.find((f) => {
-        const p = f.properties;
-        return (
-          p.distrito === distrito &&
-          ((p.micro_barrio && p.micro_barrio.toLowerCase() === target) ||
-            (p.barrio_oficial && p.barrio_oficial.toLowerCase() === target))
-        );
-      });
-      if (feat?.properties?.centroid) {
-        return feat.properties.centroid;
-      }
-    }
-    if (distrito && state.geo.districts?.features) {
-      const df = state.geo.districts.features.find((f) => f.properties.distrito === distrito);
-      if (df?.properties?.centroid) {
-        return df.properties.centroid;
-      }
-    }
-    return null;
   }
 
   function updateMapModeButtons() {
@@ -945,44 +872,6 @@
     renderPhotoPreviews();
   }
 
-  function applyPreset(name) {
-    const preset = PRESETS[name];
-    if (!preset) return;
-    clearError();
-    hideAddressSuggestions();
-    if (els.addressInput) {
-      els.addressInput.value = "";
-    }
-    if (els.addressClearBtn) {
-      els.addressClearBtn.classList.add("hidden");
-    }
-
-    const centroid = findZoneCentroid(preset.barrio, preset.micro_barrio, preset.micro_barrio);
-    setSelectedLocation({
-      distrito: preset.barrio,
-      micro_barrio: preset.micro_barrio,
-      barrio_oficial: preset.micro_barrio,
-      address: "",
-      lat: centroid ? centroid[0] : null,
-      lon: centroid ? centroid[1] : null,
-      focusDistrict: true,
-      flyTo: Boolean(centroid),
-    });
-
-    els.tipoVivienda.value = preset.tipo_vivienda;
-    els.metros.value = preset.metros_cuadrados;
-    els.habitaciones.value = preset.habitaciones;
-    els.banos.value = preset.banos;
-    els.planta.value = preset.planta;
-    state.toggles.ascensor = preset.ascensor;
-    state.toggles.exterior = preset.exterior;
-    state.toggles.terraza = preset.terraza;
-    state.toggles.garaje = preset.garaje;
-    state.toggles.aire_acondicionado = preset.aire_acondicionado;
-    state.toggles.trastero = preset.trastero;
-    renderToggles();
-  }
-
   function renderTagList(container, items, emptyFallback, badgeColorClass) {
     container.replaceChildren();
     const entries = items && items.length > 0 ? items : [emptyFallback];
@@ -1470,7 +1359,7 @@
           state.maxSizeBytes = state.maxSizeMb * 1024 * 1024;
         }
         if (els.photoLimitLabel) {
-          els.photoLimitLabel.textContent = `2. Fotografías (1 a ${state.maxFiles} imágenes)`;
+          els.photoLimitLabel.textContent = `Fotografías (1 a ${state.maxFiles} imágenes)`;
         }
         els.dropZone.setAttribute(
           "aria-label",
@@ -1629,10 +1518,6 @@
       state.toggles[key] = !state.toggles[key];
       renderToggles();
     });
-  });
-
-  els.presetBtns.forEach((btn) => {
-    btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
   });
 
   els.dropZone.addEventListener("click", () => els.photoInput.click());

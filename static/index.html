@@ -122,36 +122,18 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <!-- Panel izquierdo: formulario + fotos -->
       <section class="lg:col-span-5 bg-white rounded-2xl border border-[#DAD7CD] shadow-sm p-6">
-        <div class="flex items-center justify-between gap-2 mb-4">
-          <h2 class="text-base font-semibold text-[#344E41]">Datos de la vivienda</h2>
-          <span class="text-xs font-medium text-[#588157]">1. Características</span>
-        </div>
-
-        <!-- Presets rápidos -->
-        <div class="mb-5">
-          <p class="text-xs font-medium text-slate-500 mb-2">Ejemplos rápidos para probar:</p>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-preset="salamanca" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] hover:bg-[#DAD7CD]/55 text-[#344E41] font-medium transition">
-              Ático en Recoletos
-            </button>
-            <button type="button" data-preset="arganzuela" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] hover:bg-[#DAD7CD]/55 text-[#344E41] font-medium transition">
-              Familiar en Delicias
-            </button>
-            <button type="button" data-preset="vallecas" class="preset-btn text-xs px-2.5 py-1.5 rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] hover:bg-[#DAD7CD]/55 text-[#344E41] font-medium transition">
-              A reformar en Numancia
-            </button>
-          </div>
-        </div>
+        <h2 class="text-base font-semibold text-[#344E41] mb-4">Datos de la vivienda</h2>
 
         <form id="appraisal-form" class="space-y-4" novalidate>
           <!-- Ubicación: Buscador de calle (CartoCiudad IGN) + Mapa interactivo estilo Idealista -->
           <input type="hidden" id="barrio" name="barrio" value="" required />
           <input type="hidden" id="micro_barrio" name="micro_barrio" value="" />
 
-          <div class="space-y-2.5">
+          <div class="space-y-2.5 pt-3 border-t border-[#DAD7CD]/70">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label for="address-search-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Ubicación (Madrid capital)
+              <label for="address-search-input" class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#344E41]">
+                <span class="h-5 w-5 rounded-full bg-[#344E41] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">1</span>
+                <span>Ubicación (Madrid)</span>
               </label>
               <div class="inline-flex items-center gap-1">
                 <div class="inline-flex rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] p-0.5 text-[11px] font-medium">
@@ -233,86 +215,95 @@
             </p>
           </div>
 
-          <!-- Tipología -->
-          <div>
-            <label for="tipo_vivienda" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-              Tipo de vivienda
-            </label>
-            <select id="tipo_vivienda" name="tipo_vivienda" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]">
-              <option value="Piso">Piso</option>
-              <option value="Ático">Ático</option>
-              <option value="Dúplex">Dúplex</option>
-              <option value="Casa o chalet">Casa o chalet</option>
-            </select>
-          </div>
+          <!-- 2. Características -->
+          <div class="pt-4 border-t border-[#DAD7CD]/70 space-y-4">
+            <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#344E41]">
+              <span class="h-5 w-5 rounded-full bg-[#344E41] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">2</span>
+              <span>Características</span>
+            </div>
 
-          <!-- Métricas numéricas -->
-          <div class="grid grid-cols-2 gap-3.5">
+            <!-- Tipología -->
             <div>
-              <label for="metros_cuadrados" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-                Superficie (m²)
+              <label for="tipo_vivienda" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                Tipo de vivienda
               </label>
-              <input id="metros_cuadrados" name="metros_cuadrados" type="number" min="15" max="1000" step="1" value="90" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
+              <select id="tipo_vivienda" name="tipo_vivienda" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]">
+                <option value="Piso">Piso</option>
+                <option value="Ático">Ático</option>
+                <option value="Dúplex">Dúplex</option>
+                <option value="Casa o chalet">Casa o chalet</option>
+              </select>
             </div>
-            <div>
-              <label for="planta" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-                Planta (0 = bajo)
-              </label>
-              <input id="planta" name="planta" type="number" min="0" max="40" step="1" value="3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
-            </div>
-            <div>
-              <label for="habitaciones" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-                Habitaciones
-              </label>
-              <input id="habitaciones" name="habitaciones" type="number" min="0" max="15" step="1" value="3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
-            </div>
-            <div>
-              <label for="banos" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-                Baños
-              </label>
-              <input id="banos" name="banos" type="number" min="1" max="10" step="1" value="2" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
-            </div>
-          </div>
 
-          <!-- Toggles booleanos -->
-          <div>
-            <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
-              Equipamiento y orientación
-            </span>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" data-toggle="ascensor" aria-pressed="true" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
-                <span>Ascensor</span>
-                <span class="toggle-dot h-2 w-2 rounded-full"></span>
-              </button>
-              <button type="button" data-toggle="exterior" aria-pressed="true" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
-                <span>Exterior</span>
-                <span class="toggle-dot h-2 w-2 rounded-full"></span>
-              </button>
-              <button type="button" data-toggle="terraza" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
-                <span>Terraza</span>
-                <span class="toggle-dot h-2 w-2 rounded-full"></span>
-              </button>
-              <button type="button" data-toggle="garaje" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
-                <span>Garaje</span>
-                <span class="toggle-dot h-2 w-2 rounded-full"></span>
-              </button>
-              <button type="button" data-toggle="aire_acondicionado" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
-                <span>Aire acond.</span>
-                <span class="toggle-dot h-2 w-2 rounded-full"></span>
-              </button>
-              <button type="button" data-toggle="trastero" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
-                <span>Trastero</span>
-                <span class="toggle-dot h-2 w-2 rounded-full"></span>
-              </button>
+            <!-- Métricas numéricas -->
+            <div class="grid grid-cols-2 gap-3.5">
+              <div>
+                <label for="metros_cuadrados" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                  Superficie (m²)
+                </label>
+                <input id="metros_cuadrados" name="metros_cuadrados" type="number" min="15" max="1000" step="1" value="90" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
+              </div>
+              <div>
+                <label for="planta" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                  Planta (0 = bajo)
+                </label>
+                <input id="planta" name="planta" type="number" min="0" max="40" step="1" value="3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
+              </div>
+              <div>
+                <label for="habitaciones" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                  Habitaciones
+                </label>
+                <input id="habitaciones" name="habitaciones" type="number" min="0" max="15" step="1" value="3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
+              </div>
+              <div>
+                <label for="banos" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                  Baños
+                </label>
+                <input id="banos" name="banos" type="number" min="1" max="10" step="1" value="2" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]" />
+              </div>
             </div>
-          </div>
 
-          <!-- Subida de 1 a 10 fotos -->
-          <div class="pt-1">
-            <div class="flex items-center justify-between mb-1.5">
-              <span id="photo-limit-label" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                2. Fotografías (1 a 10 imágenes)
+            <!-- Toggles booleanos -->
+            <div>
+              <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
+                Equipamiento y orientación
               </span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" data-toggle="ascensor" aria-pressed="true" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Ascensor</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="exterior" aria-pressed="true" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Exterior</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="terraza" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Terraza</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="garaje" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Garaje</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="aire_acondicionado" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Aire acond.</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+                <button type="button" data-toggle="trastero" aria-pressed="false" class="toggle-btn flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-medium transition">
+                  <span>Trastero</span>
+                  <span class="toggle-dot h-2 w-2 rounded-full"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Subida de 1 a 10 fotos -->
+          <div class="pt-4 border-t border-[#DAD7CD]/70">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#344E41]">
+                <span class="h-5 w-5 rounded-full bg-[#344E41] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">3</span>
+                <span id="photo-limit-label">Fotografías (1 a 10 imágenes)</span>
+              </div>
               <span id="photo-counter" class="text-xs font-medium text-slate-500">0 / 10 fotos</span>
             </div>
 
@@ -675,6 +666,6 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261128-4"></script>
+  <script src="/static/js/app.js?v=20261128-5"></script>
 </body>
 </html>
