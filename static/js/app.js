@@ -293,12 +293,12 @@
   };
 
   function getPriceColor(medianaM2) {
-    if (!medianaM2) return "#4D9A6D";
-    if (medianaM2 >= 7500) return "#F59E0B";
-    if (medianaM2 >= 5900) return "#D9E063";
-    if (medianaM2 >= 4500) return "#84CC6C";
-    if (medianaM2 >= 3500) return "#4D9A6D";
-    return "#2E6F5E";
+    if (!medianaM2) return "#74C67A";
+    if (medianaM2 >= 7500) return "#D97706";
+    if (medianaM2 >= 5900) return "#E2B74B";
+    if (medianaM2 >= 4500) return "#74C67A";
+    if (medianaM2 >= 3500) return "#40916C";
+    return "#2D6A62";
   }
 
   function getZonePriceInfo(distrito, microBarrio, barrioOficial) {
@@ -394,10 +394,10 @@
 
     mapState.markerHalo = L.circleMarker([lat, lon], {
       radius: 15,
-      color: "#FFFFFF",
+      color: "#344E41",
       weight: 1.5,
-      fillColor: "#34D399",
-      fillOpacity: 0.30,
+      fillColor: "#10B981",
+      fillOpacity: 0.28,
       interactive: false,
     }).addTo(mapState.map);
 
@@ -405,7 +405,7 @@
       radius: 7.5,
       color: "#FFFFFF",
       weight: 2.8,
-      fillColor: "#10B981",
+      fillColor: "#344E41",
       fillOpacity: 1,
     }).addTo(mapState.map);
 
@@ -460,11 +460,11 @@
           const info = getZonePriceInfo(distName, null, null);
           const isSelected = distName === state.location.distrito;
           return {
-            color: isSelected ? "#FFFFFF" : "#E2E8F0",
-            weight: isSelected ? 3.0 : 1.6,
-            opacity: isSelected ? 1 : 0.85,
+            color: isSelected ? "#1E293B" : "#FFFFFF",
+            weight: isSelected ? 3.0 : 1.7,
+            opacity: isSelected ? 1 : 0.92,
             fillColor: getPriceColor(info.medianaM2),
-            fillOpacity: isSelected ? 0.64 : 0.44,
+            fillOpacity: isSelected ? 0.66 : 0.48,
           };
         },
         onEachFeature: (feature, layer) => {
@@ -480,7 +480,7 @@
           );
           layer.on({
             mouseover: (e) => {
-              e.target.setStyle({ weight: 2.8, color: "#FFFFFF", opacity: 1, fillOpacity: 0.62 });
+              e.target.setStyle({ weight: 2.8, color: "#1E293B", opacity: 1, fillOpacity: 0.64 });
             },
             mouseout: (e) => {
               mapState.activeLayer?.resetStyle(e.target);
@@ -516,12 +516,12 @@
         style: (feature) => {
           const isFocus = feature.properties.distrito === state.focusedDistrict;
           return {
-            color: isFocus ? "#FFFFFF" : "#94A3B8",
+            color: isFocus ? "#1E293B" : "#64748B",
             weight: isFocus ? 2.2 : 1.0,
-            opacity: isFocus ? 0.9 : 0.45,
+            opacity: isFocus ? 0.85 : 0.45,
             dashArray: isFocus ? null : "4 4",
-            fillColor: "#0F172A",
-            fillOpacity: isFocus ? 0.0 : 0.05,
+            fillColor: "#94A3B8",
+            fillOpacity: isFocus ? 0.0 : 0.06,
           };
         },
       }).addTo(mapState.map);
@@ -549,11 +549,11 @@
             Boolean(selectedKey) &&
             candidateKey === selectedKey;
           return {
-            color: isSelected ? "#FFFFFF" : "#E2E8F0",
-            weight: isSelected ? 3.0 : 1.4,
-            opacity: isSelected ? 1 : 0.85,
+            color: isSelected ? "#1E293B" : "#FFFFFF",
+            weight: isSelected ? 3.0 : 1.5,
+            opacity: isSelected ? 1 : 0.92,
             fillColor: getPriceColor(info.medianaM2),
-            fillOpacity: isSelected ? 0.65 : 0.42,
+            fillOpacity: isSelected ? 0.66 : 0.46,
           };
         },
         onEachFeature: (feature, layer) => {
@@ -570,7 +570,7 @@
           );
           layer.on({
             mouseover: (e) => {
-              e.target.setStyle({ weight: 2.6, color: "#FFFFFF", opacity: 1, fillOpacity: 0.60 });
+              e.target.setStyle({ weight: 2.6, color: "#1E293B", opacity: 1, fillOpacity: 0.62 });
             },
             mouseout: (e) => {
               mapState.activeLayer?.resetStyle(e.target);
