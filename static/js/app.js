@@ -495,8 +495,8 @@
       const med = mInfo.mediana_m2;
       const confLbl =
         (confianza || mInfo.confianza) === "media"
-          ? "Modelo híbrido municipal"
-          : "Estimación orientativa comarcal";
+          ? "Referencia municipal de mercado"
+          : "Referencia comarcal de mercado";
       els.selectedZoneTitle.textContent = `${municipio} · ${comarca || mInfo.comarca}`;
       els.selectedZonePrice.textContent = med ? `~${med.toLocaleString("es-ES")} €/m²` : "-- €/m²";
       const details = [];
@@ -1721,23 +1721,9 @@
     }
 
     if (els.confidencePill) {
-      const confMap = {
-        alta: {
-          text: "Confianza alta (Madrid)",
-          cls: "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30",
-        },
-        media: {
-          text: "Híbrido municipal",
-          cls: "text-xs font-semibold px-2.5 py-1 rounded-full bg-[#A3B18A]/25 text-[#F6F5F0] border border-[#A3B18A]/40",
-        },
-        orientativa: {
-          text: "Estimación orientativa",
-          cls: "text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/40",
-        },
-      };
-      const cfg = confMap[v.nivel_confianza || "alta"] || confMap.alta;
-      els.confidencePill.textContent = cfg.text;
-      els.confidencePill.className = cfg.cls;
+      els.confidencePill.textContent = "Estimación orientativa";
+      els.confidencePill.className =
+        "text-xs font-semibold px-2.5 py-1 rounded-full bg-[#A3B18A]/25 text-[#F6F5F0] border border-[#A3B18A]/40";
     }
 
     if (v.comparativa_barrio_pct !== null && v.comparativa_barrio_pct !== undefined && v.mediana_barrio_m2) {
@@ -2145,11 +2131,6 @@
     specBlock.appendChild(specTitle);
 
     const isChalet = p.tipo_vivienda === "Casa o chalet";
-    const confTextMap = {
-      alta: "Alta (Madrid capital)",
-      media: "Híbrido municipal",
-      orientativa: "Orientativa comarcal",
-    };
 
     const rowsData = [
       {
@@ -2159,7 +2140,7 @@
       },
       {
         label: "Habitaciones y baños",
-        value: `${p.habitaciones} hab · ${p.banos} baños`,
+        value: `${p.habitaciones} hab · ${p.banos} ${p.banos === 1 ? "baño" : "baños"}`,
         highlight: false,
       },
       isChalet
@@ -2178,11 +2159,6 @@
             }`,
             highlight: false,
           },
-      {
-        label: "Fiabilidad",
-        value: confTextMap[v.nivel_confianza || "alta"] || "Alta",
-        highlight: false,
-      },
     ];
 
     const specTable = document.createElement("div");

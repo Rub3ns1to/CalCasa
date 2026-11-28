@@ -276,8 +276,8 @@ class TabularPricePredictor:
                 "modo_estimacion": "hibrido_municipal",
                 "uncertainty_band": 0.10,
                 "nota_cobertura": (
-                    f"Estimación híbrida para {canon_dist} ({int(round(ref_m2)):,} €/m²): "
-                    f"calibrada con el modelo estructural XGBoost y la auditoría visual IA."
+                    f"Referencia de mercado para {canon_dist} ({int(round(ref_m2)):,} €/m²), "
+                    "ajustada por características de la vivienda y auditoría visual IA."
                 ).replace(",", "."),
             }
 
@@ -289,18 +289,11 @@ class TabularPricePredictor:
         comarca = str(info.get("comarca") or "Comunidad de Madrid")
         muni_label = str(info["nombre"])
 
-        if confianza == "media":
-            nota = (
-                f"Estimación híbrida para {muni_label} ({comarca}): referencia municipal "
-                f"({int(round(ref_m2)):,} €/m²) ajustada con la estructura aprendida por XGBoost y la auditoría visual IA."
-            ).replace(",", ".")
-            band = 0.10
-        else:
-            nota = (
-                f"Estimación orientativa para {muni_label} ({comarca}): municipio de menor volumen "
-                f"calibrado con referencia municipal/comarcal ({int(round(ref_m2)):,} €/m²), ajuste estructural XGBoost y auditoría visual IA."
-            ).replace(",", ".")
-            band = 0.125
+        band = 0.10 if confianza == "media" else 0.125
+        nota = (
+            f"Referencia de mercado para {muni_label} ({comarca}): "
+            f"{int(round(ref_m2)):,} €/m², ajustada por características de la vivienda y auditoría visual IA."
+        ).replace(",", ".")
 
         return {
             "direct_ml": False,

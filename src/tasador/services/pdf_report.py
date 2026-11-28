@@ -805,12 +805,7 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
         if comp_y + comp_h <= 277.5:
             _draw_card(pdf, 14, comp_y, 182, comp_h, fill=WHITE, border=STONE)
             _draw_section_header(pdf, 18, comp_y + 3.5, 4, "Referencia de municipios vecinos")
-            conf_labels = {
-                "alta": "Confianza alta",
-                "media": "Híbrido municipal",
-                "orientativa": "Estimación orientativa",
-            }
-            top_txt = conf_labels.get(val.nivel_confianza, "Híbrido municipal")
+            top_txt = "Estimación orientativa"
             pdf.set_font(ff, "B", 6.8)
             top_w = pdf.get_string_width(pdf.txt(top_txt)) + 4.8
             _draw_pill(
@@ -818,9 +813,9 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
                 192.0 - top_w,
                 comp_y + 3.2,
                 top_txt,
-                fill=CREAM if val.nivel_confianza != "orientativa" else AMBER_BG,
-                text_color=FOREST if val.nivel_confianza != "orientativa" else AMBER,
-                border=SAGE if val.nivel_confianza != "orientativa" else AMBER_BORDER,
+                fill=CREAM,
+                text_color=FOREST,
+                border=SAGE,
                 font_size=6.8,
                 pad_x=2.4,
                 height=4.8,
