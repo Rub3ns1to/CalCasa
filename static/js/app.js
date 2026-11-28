@@ -64,7 +64,6 @@
     maxFiles: 10,
     maxSizeMb: 8,
     maxSizeBytes: 8 * 1024 * 1024,
-    maxAdjustmentPct: 15.0,
     modelMeta: null,
     lastAppraisal: null,
     history: [],
@@ -140,17 +139,6 @@
     visionJustification: document.getElementById("vision-justification"),
     strengthsList: document.getElementById("strengths-list"),
     improvementsList: document.getElementById("improvements-list"),
-    simLuminosidadNote: document.getElementById("sim-luminosidad-note"),
-    simReforma: document.getElementById("sim-reforma"),
-    simCalidades: document.getElementById("sim-calidades"),
-    simReformaLabel: document.getElementById("sim-reforma-label"),
-    simCalidadesLabel: document.getElementById("sim-calidades-label"),
-    simBtnCurrent: document.getElementById("sim-btn-current"),
-    simBtnMid: document.getElementById("sim-btn-mid"),
-    simBtnFull: document.getElementById("sim-btn-full"),
-    simPrice: document.getElementById("sim-price"),
-    simM2: document.getElementById("sim-m2"),
-    simDelta: document.getElementById("sim-delta"),
     comparablesCard: document.getElementById("comparables-card"),
     comparablesBody: document.getElementById("comparables-body"),
     historyCard: document.getElementById("history-card"),
@@ -165,10 +153,6 @@
       currency: "EUR",
       maximumFractionDigits: 0,
     }).format(num);
-  }
-
-  function round500(val) {
-    return Math.round(val / 500) * 500;
   }
 
   function showError(message) {
@@ -483,48 +467,6 @@
     });
   }
 
-  function updateSimulator() {
-    const data = state.lastAppraisal;
-    if (!data) return;
-
-    const ref = Number(els.simReforma.value);
-    const cal = Number(els.simCalidades.value);
-    const lum = data.analisis_visual.luminosidad;
-
-    els.simReformaLabel.textContent = `${ref} / 10`;
-    els.simCalidadesLabel.textContent = `${cal} / 10`;
-
-    let simulatedPrice;
-    if (ref === data.analisis_visual.reforma && cal === data.analisis_visual.calidades) {
-      simulatedPrice = data.valoracion.precio_ajustado;
-    } else {
-      const weighted = Math.round((0.45 * ref + 0.30 * cal + 0.25 * lum) * 100) / 100;
-      const deltaNorm = Math.max(-1, Math.min(1, (weighted - 5.5) / 4.5));
-      const adjPct = Math.round(deltaNorm * state.maxAdjustmentPct * 100) / 100;
-      const baseUnrounded =
-        data.valoracion.precio_ajustado / (1 + data.valoracion.ajuste_visual_pct / 100) ||
-        data.valoracion.precio_base;
-      simulatedPrice = Math.max(10000, round500(baseUnrounded * (1 + adjPct / 100)));
-    }
-
-    const simM2 = Math.round(simulatedPrice / data.propiedad.metros_cuadrados);
-    const diffEur = simulatedPrice - data.valoracion.precio_ajustado;
-    const diffPct = Math.round((diffEur / Math.max(data.valoracion.precio_ajustado, 1)) * 1000) / 10;
-
-    els.simPrice.textContent = formatEur(simulatedPrice);
-    els.simM2.textContent = `(${simM2.toLocaleString("es-ES")} €/m²)`;
-
-    if (diffEur === 0) {
-      els.simDelta.textContent = "0 € (estado actual)";
-      els.simDelta.className = "text-sm font-bold text-slate-600";
-    } else {
-      const sign = diffEur > 0 ? "+" : "";
-      els.simDelta.textContent = `${sign}${formatEur(diffEur)} (${sign}${diffPct} %)`;
-      els.simDelta.className =
-        diffEur > 0 ? "text-sm font-bold text-emerald-600" : "text-sm font-bold text-rose-600";
-    }
-  }
-
   function renderComparables(comparables) {
     els.comparablesBody.replaceChildren();
     if (!comparables || comparables.length === 0) {
@@ -782,13 +724,6 @@
       "bg-amber-50 border-amber-200 text-amber-900"
     );
 
-    // Inicializa simulador What-If
-    els.simReforma.value = String(vis.reforma);
-    els.simCalidades.value = String(vis.calidades);
-    els.simLuminosidadNote.textContent =
-      `Luminosidad fija según fotos: ${vis.luminosidad}/10 · Precio actual: ${formatEur(v.precio_ajustado)}.`;
-    updateSimulator();
-
     // Testigos comparables reales
     renderComparables(data.comparables || []);
 
@@ -977,9 +912,6 @@
           state.maxSizeMb = Number(meta.limits.max_image_size_mb);
           state.maxSizeBytes = state.maxSizeMb * 1024 * 1024;
         }
-        if (meta.limits?.max_visual_adjustment_pct !== undefined) {
-          state.maxAdjustmentPct = Number(meta.limits.max_visual_adjustment_pct);
-        }
         if (els.photoLimitLabel) {
           els.photoLimitLabel.textContent = `2. Fotografías (1 a ${state.maxFiles} imágenes)`;
         }
@@ -1065,25 +997,6 @@
     e.preventDefault();
     els.dropZone.classList.remove("border-[#588157]", "bg-[#F5F4EF]");
     addFiles(e.dataTransfer.files);
-  });
-
-  els.simReforma.addEventListener("input", updateSimulator);
-  els.simCalidades.addEventListener("input", updateSimulator);
-  els.simBtnCurrent.addEventListener("click", () => {
-    if (!state.lastAppraisal) return;
-    els.simReforma.value = String(state.lastAppraisal.analisis_visual.reforma);
-    els.simCalidades.value = String(state.lastAppraisal.analisis_visual.calidades);
-    updateSimulator();
-  });
-  els.simBtnMid.addEventListener("click", () => {
-    els.simReforma.value = "7";
-    els.simCalidades.value = "7";
-    updateSimulator();
-  });
-  els.simBtnFull.addEventListener("click", () => {
-    els.simReforma.value = "9";
-    els.simCalidades.value = "9";
-    updateSimulator();
   });
 
   els.downloadPdfBtn.addEventListener("click", downloadPdfReport);

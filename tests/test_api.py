@@ -30,6 +30,7 @@ def test_root_serves_html(demo_client: TestClient) -> None:
     assert "Tasador Inmobiliario Multimodal" in res.text
     assert "favicon.svg" in res.text
     assert "app.js?v=" in res.text
+    assert "simulator-card" not in res.text
     assert "no-cache" in res.headers.get("cache-control", "")
 
     favicon_res = demo_client.get("/static/favicon.svg")
@@ -45,8 +46,9 @@ def test_static_js_served_with_no_cache(demo_client: TestClient) -> None:
     res = demo_client.get("/static/js/app.js")
     assert res.status_code == 200
     assert "no-cache" in res.headers.get("cache-control", "")
-    for fn_name in ("downloadPdfReport", "renderComparables", "openModelModal", "updateSimulator"):
+    for fn_name in ("downloadPdfReport", "renderComparables", "openModelModal", "renderVisionBadge"):
         assert fn_name in res.text
+    assert "updateSimulator" not in res.text
 
 
 def test_health_and_metadata_endpoints(demo_client: TestClient) -> None:

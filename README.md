@@ -110,7 +110,7 @@ tasador-inmobiliario-multimodal/
 │   ├── img/
 │   │   └── calcasa-logo.svg        # Logotipo vectorial principal de 7 fachadas
 │   ├── index.html                  # Interfaz editorial Tailwind CSS
-│   └── js/app.js                   # Drag & drop, simulador, modal, historial y BYOK
+│   └── js/app.js                   # Drag & drop, modal, historial y BYOK
 └── tests/
     ├── conftest.py
     ├── test_api.py
@@ -252,5 +252,5 @@ Cómo funciona en producción:
 - [x] Jerarquía **Distrito + 126 micro-barrios** y tipología (`Piso`, `Ático`, `Dúplex`, `Casa o chalet`).
 - [x] Benchmark comparativo (`Ridge` vs `HistGradientBoosting` vs `XGBoost`), modal de transparencia ML y explicabilidad local por contrafactuales.
 - [x] **Testigos comparables reales anonimizados** del mismo barrio en la UI.
-- [x] **Simulador interactivo "What-if" de reforma**, historial local (`localStorage`) y **exportación de informe PDF** descargable.
+- [x] **Historial local (`localStorage`)** y **exportación de informe PDF** descargable.
 - [x] Soporte **BYOK ("Usa tu propia API Key")** por petición sin exponer claves del autor, pipeline CI con GitHub Actions (`ruff` + `pytest` + build/healthcheck Docker) y `Dockerfile` multi-stage para despliegue público.

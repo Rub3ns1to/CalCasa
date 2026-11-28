@@ -481,71 +481,6 @@
             </div>
           </div>
 
-          <!-- Simulador What-If de reforma -->
-          <div id="simulator-card" class="bg-white rounded-2xl border border-[#DAD7CD] shadow-sm p-6 space-y-4">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 class="text-base font-semibold text-[#344E41]">Simulador de reforma (nota del 1 al 10)</h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  Mueve los deslizadores para simular cómo subiría el valor si mejorases el estado de reforma o los acabados (la luminosidad se mantiene fija según tus fotos).
-                </p>
-                <p id="sim-luminosidad-note" class="text-xs font-medium text-[#3A5A40] mt-1"></p>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button type="button" id="sim-btn-current" class="text-xs px-2.5 py-1 rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] hover:bg-[#DAD7CD]/55 text-[#344E41] font-medium transition">
-                  Foto actual
-                </button>
-                <button type="button" id="sim-btn-mid" class="text-xs px-2.5 py-1 rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] hover:bg-[#DAD7CD]/55 text-[#344E41] font-medium transition">
-                  Lavado de cara (7/7)
-                </button>
-                <button type="button" id="sim-btn-full" class="text-xs px-2.5 py-1 rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] hover:bg-[#DAD7CD]/55 text-[#344E41] font-medium transition">
-                  Reforma integral (9/9)
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <div class="flex justify-between text-xs font-medium mb-1">
-                  <label for="sim-reforma" class="text-slate-700">Nota de reforma</label>
-                  <span id="sim-reforma-label" class="font-semibold text-[#344E41]"></span>
-                </div>
-                <input id="sim-reforma" type="range" min="1" max="10" step="1" class="w-full accent-[#588157] cursor-pointer" />
-                <div class="flex justify-between text-[11px] text-slate-400 mt-0.5">
-                  <span>1 = a reformar</span>
-                  <span>5 = estándar</span>
-                  <span>10 = lujo</span>
-                </div>
-              </div>
-              <div>
-                <div class="flex justify-between text-xs font-medium mb-1">
-                  <label for="sim-calidades" class="text-slate-700">Nota de calidades</label>
-                  <span id="sim-calidades-label" class="font-semibold text-[#344E41]"></span>
-                </div>
-                <input id="sim-calidades" type="range" min="1" max="10" step="1" class="w-full accent-[#588157] cursor-pointer" />
-                <div class="flex justify-between text-[11px] text-slate-400 mt-0.5">
-                  <span>1 = básico</span>
-                  <span>5 = estándar</span>
-                  <span>10 = premium</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="rounded-xl bg-[#F5F4EF] border border-[#DAD7CD] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="text-xs text-slate-500">Precio tras reforma simulada</p>
-                <p class="text-lg font-bold text-[#344E41]">
-                  <span id="sim-price"></span>
-                  <span id="sim-m2" class="text-xs font-medium text-slate-500 ml-1.5"></span>
-                </p>
-              </div>
-              <div class="text-right">
-                <p class="text-xs text-slate-500">Revalorización estimada</p>
-                <p id="sim-delta" class="text-sm font-bold"></p>
-              </div>
-            </div>
-          </div>
-
           <!-- Testigos comparables reales -->
           <div id="comparables-card" class="hidden bg-white rounded-2xl border border-[#DAD7CD] shadow-sm p-6 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -647,6 +582,6 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261126-1"></script>
+  <script src="/static/js/app.js?v=20261128-1"></script>
 </body>
 </html>
