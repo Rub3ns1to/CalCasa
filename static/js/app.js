@@ -872,11 +872,11 @@
       minZoom: 10,
       maxZoom: 17,
       zoomControl: true,
+      attributionControl: false,
     });
     L.tileLayer(
       "https://www.ign.es/wmts/ign-base?layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
       {
-        attribution: "&copy; IGN España (IGNBaseTodo · CartoCiudad)",
         maxZoom: 18,
       }
     ).addTo(mapState.map);
