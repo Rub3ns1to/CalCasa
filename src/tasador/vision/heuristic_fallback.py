@@ -11,6 +11,7 @@ def prepare_image_bytes(
     raw_bytes: bytes,
     filename: str = "foto.jpg",
     max_edge: int = 1024,
+    jpeg_quality: int = 85,
 ) -> tuple[bytes, Image.Image]:
     """Valida una imagen subida, corrige orientación EXIF, redimensiona y convierte a JPEG.
 
@@ -38,7 +39,7 @@ def prepare_image_bytes(
         rgb_img.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
 
     buffer = io.BytesIO()
-    rgb_img.save(buffer, format="JPEG", quality=85, optimize=True)
+    rgb_img.save(buffer, format="JPEG", quality=jpeg_quality, optimize=True)
     return buffer.getvalue(), rgb_img
 
 

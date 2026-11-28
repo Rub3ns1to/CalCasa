@@ -392,3 +392,19 @@ def test_format_error_reason_scrubs_secret() -> None:
     assert secret not in formatted
     assert "***" in formatted
     assert "403" in formatted
+
+
+def test_twenty_photos_config_and_adaptive_image_resize() -> None:
+    settings = Settings(_env_file=None)
+    assert settings.max_images == 20
+    assert settings.openrouter_timeout_seconds == 60.0
+
+    large_raw = make_test_image_bytes(size=(1600, 1200), fmt="PNG")
+    jpeg_bytes, resized_img = prepare_image_bytes(
+        large_raw,
+        filename="salon_grande.png",
+        max_edge=640,
+        jpeg_quality=78,
+    )
+    assert max(resized_img.size) <= 640
+    assert jpeg_bytes.startswith(b"\xff\xd8")

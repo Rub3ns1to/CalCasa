@@ -40,7 +40,7 @@
       timer: null,
       controller: null,
     },
-    maxFiles: 10,
+    maxFiles: 20,
     maxSizeMb: 8,
     maxSizeBytes: 8 * 1024 * 1024,
     modelMeta: null,
@@ -93,6 +93,7 @@
     photoInput: document.getElementById("photo-input"),
     photoLimitLabel: document.getElementById("photo-limit-label"),
     photoCounter: document.getElementById("photo-counter"),
+    clearPhotosBtn: document.getElementById("clear-photos-btn"),
     previewGrid: document.getElementById("preview-grid"),
     byokPanel: document.getElementById("byok-panel"),
     byokStatusPill: document.getElementById("byok-status-pill"),
@@ -1105,9 +1106,83 @@
     ).addTo(mapState.map);
   }
 
+  async function compressImageFile(file, maxEdge = 960, quality = 0.82) {
+    try {
+      let width = 0;
+      let height = 0;
+      let drawable = null;
+      let cleanup = null;
+
+      if (typeof createImageBitmap === "function") {
+        const bitmap = await createImageBitmap(file);
+        width = bitmap.width;
+        height = bitmap.height;
+        drawable = bitmap;
+        cleanup = () => bitmap.close?.();
+      } else {
+        const objectUrl = URL.createObjectURL(file);
+        drawable = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = objectUrl;
+        });
+        width = drawable.naturalWidth || drawable.width;
+        height = drawable.naturalHeight || drawable.height;
+        cleanup = () => URL.revokeObjectURL(objectUrl);
+      }
+
+      if (!width || !height) {
+        cleanup?.();
+        return file;
+      }
+
+      const longest = Math.max(width, height);
+      const scale = longest > maxEdge ? maxEdge / longest : 1;
+      const targetW = Math.max(1, Math.round(width * scale));
+      const targetH = Math.max(1, Math.round(height * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        cleanup?.();
+        return file;
+      }
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(drawable, 0, 0, targetW, targetH);
+      cleanup?.();
+
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", quality)
+      );
+      if (!blob) return file;
+
+      const wasResized = scale < 1;
+      if (!wasResized && blob.size >= file.size) {
+        return file;
+      }
+
+      const baseName = (file.name || "foto").replace(/\.[^.]+$/, "");
+      return new File([blob], `${baseName}.jpg`, {
+        type: "image/jpeg",
+        lastModified: file.lastModified || Date.now(),
+      });
+    } catch (_err) {
+      return file;
+    }
+  }
+
   function renderPhotoPreviews() {
     els.photoCounter.textContent = `${state.photos.length} / ${state.maxFiles} fotos`;
     els.previewGrid.replaceChildren();
+
+    if (els.clearPhotosBtn) {
+      els.clearPhotosBtn.classList.toggle("hidden", state.photos.length === 0);
+    }
 
     if (state.photos.length === 0) {
       els.previewGrid.classList.add("hidden");
@@ -2142,6 +2217,15 @@
     addFiles(e.dataTransfer.files);
   });
 
+  if (els.clearPhotosBtn) {
+    els.clearPhotosBtn.addEventListener("click", () => {
+      state.photos.forEach((item) => URL.revokeObjectURL(item.url));
+      state.photos = [];
+      clearError();
+      renderPhotoPreviews();
+    });
+  }
+
   els.downloadPdfBtn.addEventListener("click", downloadPdfReport);
 
   els.clearHistoryBtn.addEventListener("click", () => {
@@ -2206,18 +2290,26 @@
     formData.append("urbanizacion", String(urbanizacionVal));
     formData.append("piscina", String(piscinaVal));
     formData.append("metros_parcela", parcelaVal);
-    state.photos.forEach((item) => {
-      formData.append("fotos", item.file, item.file.name);
-    });
 
     const byok = getByokState();
     els.submitBtn.disabled = true;
-    els.submitLabel.textContent =
-      byok.active && !byok.unrecognized
-        ? `Analizando con ${byok.providerLabel}...`
-        : "Analizando datos y fotografías...";
 
     try {
+      els.submitLabel.textContent = `Optimizando ${state.photos.length} foto(s)...`;
+      const maxEdge = state.photos.length > 10 ? 768 : 960;
+      const quality = state.photos.length > 10 ? 0.78 : 0.82;
+      const optimizedFiles = await Promise.all(
+        state.photos.map((item) => compressImageFile(item.file, maxEdge, quality))
+      );
+      optimizedFiles.forEach((optimizedFile) => {
+        formData.append("fotos", optimizedFile, optimizedFile.name);
+      });
+
+      els.submitLabel.textContent =
+        byok.active && !byok.unrecognized
+          ? `Analizando con ${byok.providerLabel}...`
+          : "Analizando datos y fotografías...";
+
       const requestHeaders = {};
       const byokKey = els.byokApiKey ? els.byokApiKey.value.trim() : "";
       if (byokKey) {

@@ -86,7 +86,7 @@ def test_health_and_metadata_endpoints(demo_client: TestClient) -> None:
     meta_data = meta.json()
     assert len(meta_data["districts"]) >= 20
     assert "Ático" in meta_data["property_types"]
-    assert meta_data["limits"]["max_images"] == 10
+    assert meta_data["limits"]["max_images"] == 20
 
 
 def test_appraise_with_one_photo(demo_client: TestClient) -> None:
@@ -137,20 +137,20 @@ def test_pdf_report_endpoint_returns_valid_pdf(demo_client: TestClient) -> None:
     assert len(pdf_res.content) > 1500
 
 
-def test_appraise_with_ten_photos(demo_client: TestClient) -> None:
+def test_appraise_with_twenty_photos(demo_client: TestClient) -> None:
     files = [
         ("fotos", (f"foto_{idx}.png", make_test_image_bytes(fmt="PNG"), "image/png"))
-        for idx in range(10)
+        for idx in range(20)
     ]
     res = demo_client.post("/api/appraise", data=_default_form_data(), files=files)
     assert res.status_code == 200
-    assert res.json()["fotos_analizadas"] == 10
+    assert res.json()["fotos_analizadas"] == 20
 
 
-def test_appraise_rejects_eleven_photos(demo_client: TestClient) -> None:
+def test_appraise_rejects_twenty_one_photos(demo_client: TestClient) -> None:
     files = [
         ("fotos", (f"foto_{idx}.jpg", make_test_image_bytes(), "image/jpeg"))
-        for idx in range(11)
+        for idx in range(21)
     ]
     res = demo_client.post("/api/appraise", data=_default_form_data(), files=files)
     assert res.status_code == 400

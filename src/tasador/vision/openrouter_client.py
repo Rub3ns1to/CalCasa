@@ -199,7 +199,7 @@ class OpenRouterVisionClient:
         prop: PropertyInput,
         targets_override: list[VisionTarget] | None = None,
     ) -> VisionAssessment:
-        """Evalúa de 1 a 10 fotografías y devuelve puntuaciones y justificación."""
+        """Evalúa de 1 a 20 fotografías y devuelve puntuaciones y justificación."""
         pil_images = [pil_img for _, pil_img in images]
         targets = (
             targets_override if targets_override is not None else self.settings.resolve_vision_targets()

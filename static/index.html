@@ -327,27 +327,36 @@
             </div>
           </div>
 
-          <!-- 3. Subida de 1 a 10 fotos -->
+          <!-- 3. Subida de 1 a 20 fotos -->
           <div class="pt-4 border-t border-[#DAD7CD]/70">
             <div class="flex items-center justify-between gap-2 mb-2.5">
               <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#344E41]">
                 <span class="h-5 w-5 rounded-full bg-[#344E41] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">3</span>
-                <span id="photo-limit-label">Fotografías (1 a 10 imágenes)</span>
+                <span id="photo-limit-label">Fotografías (1 a 20 imágenes)</span>
               </div>
-              <span id="photo-counter" class="text-xs font-medium text-slate-500">0 / 10 fotos</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  id="clear-photos-btn"
+                  class="hidden text-[11px] font-medium text-slate-500 hover:text-rose-600 underline underline-offset-2 transition"
+                >
+                  Vaciar
+                </button>
+                <span id="photo-counter" class="text-xs font-medium text-slate-500">0 / 20 fotos</span>
+              </div>
             </div>
 
-            <div id="drop-zone" tabindex="0" role="button" aria-label="Subir de 1 a 10 fotografías de la vivienda" class="border-2 border-dashed border-[#A3B18A] rounded-xl p-5 text-center cursor-pointer hover:border-[#588157] hover:bg-[#F5F4EF]/80 transition focus:outline-none focus:ring-2 focus:ring-[#588157]">
+            <div id="drop-zone" tabindex="0" role="button" aria-label="Subir de 1 a 20 fotografías de la vivienda" class="border-2 border-dashed border-[#A3B18A] rounded-xl p-5 text-center cursor-pointer hover:border-[#588157] hover:bg-[#F5F4EF]/80 transition focus:outline-none focus:ring-2 focus:ring-[#588157]">
               <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
               <svg class="w-8 h-8 mx-auto text-[#588157] mb-2" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
               </svg>
               <p class="text-sm font-medium text-[#344E41]">Arrastra tus fotos aquí o haz clic para seleccionar</p>
-              <p class="text-xs text-slate-400 mt-1">Salón, cocina, baño o fachada · JPG, PNG o WEBP (máx. 8 MB c/u)</p>
+              <p class="text-xs text-slate-400 mt-1">Salón, cocina, baños, dormitorios, terraza o fachada · JPG, PNG o WEBP (se optimizan automáticamente antes de subir)</p>
             </div>
 
             <!-- Previsualizaciones -->
-            <div id="preview-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-3 hidden"></div>
+            <div id="preview-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-3 max-h-60 overflow-y-auto pr-1 hidden"></div>
           </div>
 
           <!-- API Key opcional del usuario (BYOK) -->
@@ -725,6 +734,6 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261128-12"></script>
+  <script src="/static/js/app.js?v=20261128-13"></script>
 </body>
 </html>

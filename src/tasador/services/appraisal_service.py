@@ -141,7 +141,14 @@ class AppraisalService:
                 model_override=byok_model,
             )
 
-        max_edge = 1024 if len(uploaded_files) <= 4 else 768
+        n_files = len(uploaded_files)
+        if n_files <= 4:
+            max_edge, jpeg_quality = 1024, 85
+        elif n_files <= 10:
+            max_edge, jpeg_quality = 768, 82
+        else:
+            max_edge, jpeg_quality = 640, 78
+
         prepared_images = []
         for filename, raw_bytes in uploaded_files:
             if len(raw_bytes) > self.settings.max_image_size_bytes:
@@ -149,7 +156,12 @@ class AppraisalService:
                     f"La imagen '{filename}' supera el límite de {self.settings.max_image_size_mb} MB."
                 )
             prepared_images.append(
-                prepare_image_bytes(raw_bytes, filename=filename, max_edge=max_edge)
+                prepare_image_bytes(
+                    raw_bytes,
+                    filename=filename,
+                    max_edge=max_edge,
+                    jpeg_quality=jpeg_quality,
+                )
             )
 
         ctx = self.predictor.get_zone_context(prop)

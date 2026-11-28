@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     openrouter_base_url: str = Field(default="https://openrouter.ai/api/v1")
     openrouter_app_url: str = Field(default="http://localhost:8000")
     openrouter_app_name: str = Field(default="CalCasa - Tasador Inmobiliario Multimodal")
-    openrouter_timeout_seconds: float = Field(default=45.0, ge=5.0, le=180.0)
+    openrouter_timeout_seconds: float = Field(default=60.0, ge=5.0, le=180.0)
 
     openai_base_url: str = Field(default="https://openrouter.ai/api/v1")
     openai_api_key: str = Field(default="")
@@ -89,7 +89,7 @@ class Settings(BaseSettings):
 
     max_visual_adjustment_pct: float = Field(default=15.0, ge=0.0, le=35.0)
     min_images: int = Field(default=1, ge=1, le=4)
-    max_images: int = Field(default=10, ge=1, le=20)
+    max_images: int = Field(default=20, ge=1, le=30)
     max_image_size_mb: int = Field(default=8, ge=1, le=25)
     allow_fallback_on_error: bool = Field(default=True)
     geocoder_timeout_seconds: float = Field(default=6.0, ge=1.0, le=20.0)

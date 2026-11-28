@@ -3,7 +3,7 @@
 from tasador.schemas import PropertyInput
 
 SYSTEM_PROMPT = """Eres un tasador inmobiliario sénior especializado en el mercado residencial de Madrid.
-Analiza con objetividad y rigor técnico las fotografías aportadas de la vivienda (de 1 a 10 fotos).
+Analiza con objetividad y rigor técnico las fotografías aportadas de la vivienda (de 1 a 20 fotos). Si hay varios ángulos de una misma estancia o vistas exteriores/comunes, valóralos de forma global sin duplicar impactos.
 Debes responder ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques Markdown, siguiendo exactamente este esquema:
 {
   "reforma": <entero del 1 al 10>,
