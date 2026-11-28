@@ -288,6 +288,7 @@
     map: null,
     bgLayer: null,
     activeLayer: null,
+    markerHalo: null,
     marker: null,
   };
 
@@ -378,14 +379,27 @@
     els.useDistrictAvgBtn.classList.toggle("hidden", !canResetToDistrict);
   }
 
-  function updateMapPin() {
+  function updateMapPin(openTooltip = false) {
     if (typeof L === "undefined" || !mapState.map) return;
     const { lat, lon, address, distrito, micro_barrio, barrio_oficial } = state.location;
+    if (mapState.markerHalo) {
+      mapState.map.removeLayer(mapState.markerHalo);
+      mapState.markerHalo = null;
+    }
     if (mapState.marker) {
       mapState.map.removeLayer(mapState.marker);
       mapState.marker = null;
     }
     if (lat === null || lon === null) return;
+
+    mapState.markerHalo = L.circleMarker([lat, lon], {
+      radius: 14,
+      color: "#344E41",
+      weight: 1.5,
+      fillColor: "#588157",
+      fillOpacity: 0.24,
+      interactive: false,
+    }).addTo(mapState.map);
 
     mapState.marker = L.circleMarker([lat, lon], {
       radius: 7,
@@ -399,10 +413,13 @@
     if (tipLabel) {
       mapState.marker.bindTooltip(tipLabel, {
         direction: "top",
-        offset: [0, -8],
+        offset: [0, -10],
         className: "calcasa-map-tooltip",
+        permanent: Boolean(openTooltip && address),
       });
     }
+    mapState.markerHalo.bringToFront();
+    mapState.marker.bringToFront();
   }
 
   function buildMapTooltipContent(title, subtitle) {
@@ -587,6 +604,7 @@
     lon = null,
     focusDistrict = false,
     flyTo = false,
+    openPinTooltip = false,
   }) {
     state.location = {
       distrito: distrito || "",
@@ -606,11 +624,11 @@
     }
 
     updateSelectedZoneUI();
-    updateMapPin();
     renderMapLayers({ fitToFocus: Boolean(focusDistrict && !flyTo) });
+    updateMapPin(openPinTooltip);
 
     if (flyTo && state.location.lat !== null && state.location.lon !== null && mapState.map) {
-      const targetZoom = state.location.address ? 15 : 13;
+      const targetZoom = state.location.address ? 16 : 14;
       mapState.map.setView([state.location.lat, state.location.lon], targetZoom, {
         animate: true,
       });
@@ -708,6 +726,7 @@
         lon: item.lon,
         focusDistrict: item.kind !== "distrito",
         flyTo: true,
+        openPinTooltip: item.kind === "portal" || item.kind === "street",
       });
       if (item.kind === "distrito") {
         state.focusedDistrict = null;
@@ -740,6 +759,7 @@
           lon: payload.lon,
           focusDistrict: true,
           flyTo: true,
+          openPinTooltip: true,
         });
       } catch (_err) {
         showError("Error de red al consultar CartoCiudad para esa dirección.");
@@ -967,9 +987,24 @@
   function addToHistory(appraisal) {
     const p = appraisal.propiedad;
     const v = appraisal.valoracion;
+    const sameZone =
+      state.location.distrito === p.barrio &&
+      (!p.micro_barrio || !state.location.micro_barrio || state.location.micro_barrio === p.micro_barrio);
+    const locationSnapshot = {
+      distrito: p.barrio,
+      micro_barrio: p.micro_barrio || "",
+      barrio_oficial: sameZone
+        ? state.location.barrio_oficial || p.micro_barrio || ""
+        : p.micro_barrio || "",
+      address: sameZone ? state.location.address || "" : "",
+      lat: sameZone && state.location.lat !== null ? Number(state.location.lat) : null,
+      lon: sameZone && state.location.lon !== null ? Number(state.location.lon) : null,
+    };
+
     const fingerprint = JSON.stringify([
       p.barrio,
       p.micro_barrio || "",
+      locationSnapshot.address,
       p.tipo_vivienda,
       p.metros_cuadrados,
       p.habitaciones,
@@ -982,11 +1017,62 @@
       id: Date.now(),
       fingerprint,
       savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+      location: locationSnapshot,
       appraisal,
     });
     state.history = filtered.slice(0, MAX_HISTORY_ITEMS);
     saveHistory();
     renderHistory();
+  }
+
+  function restoreHistoryEntry(entry) {
+    const p = entry.appraisal?.propiedad;
+    if (!p) return;
+
+    if (els.tipoVivienda) els.tipoVivienda.value = p.tipo_vivienda;
+    if (els.metros) els.metros.value = p.metros_cuadrados;
+    if (els.habitaciones) els.habitaciones.value = p.habitaciones;
+    if (els.banos) els.banos.value = p.banos;
+    if (els.planta) els.planta.value = p.planta;
+
+    Object.keys(state.toggles).forEach((key) => {
+      state.toggles[key] = Boolean(p[key]);
+    });
+    renderToggles();
+
+    const savedLoc = entry.location || null;
+    const distrito = (savedLoc && savedLoc.distrito) || p.barrio || "";
+    const microBarrio = savedLoc ? savedLoc.micro_barrio || "" : p.micro_barrio || "";
+    const barrioOficial = (savedLoc && savedLoc.barrio_oficial) || microBarrio || "";
+    const address = (savedLoc && savedLoc.address) || "";
+    const rawLat = savedLoc && savedLoc.lat !== null && savedLoc.lat !== undefined ? Number(savedLoc.lat) : null;
+    const rawLon = savedLoc && savedLoc.lon !== null && savedLoc.lon !== undefined ? Number(savedLoc.lon) : null;
+    const hasCoords = rawLat !== null && rawLon !== null && Number.isFinite(rawLat) && Number.isFinite(rawLon);
+
+    hideAddressSuggestions();
+    if (els.addressInput) {
+      els.addressInput.value = address;
+    }
+    if (els.addressClearBtn) {
+      els.addressClearBtn.classList.toggle("hidden", !address);
+    }
+
+    if (distrito) {
+      setSelectedLocation({
+        distrito,
+        micro_barrio: microBarrio,
+        barrio_oficial: barrioOficial,
+        address,
+        lat: hasCoords ? rawLat : null,
+        lon: hasCoords ? rawLon : null,
+        focusDistrict: true,
+        flyTo: hasCoords,
+        openPinTooltip: hasCoords && Boolean(address),
+      });
+    }
+
+    renderAppraisalResult(entry.appraisal, { recordHistory: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderHistory() {
@@ -1005,10 +1091,19 @@
         "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DAD7CD] bg-[#F5F4EF]/80 px-3.5 py-2.5 text-xs";
 
       const info = document.createElement("div");
+      info.className = "min-w-0";
       const title = document.createElement("p");
       title.className = "font-semibold text-[#344E41]";
       const zone = p.micro_barrio ? `${p.micro_barrio} (${p.barrio})` : p.barrio;
       title.textContent = `${p.tipo_vivienda} · ${zone} · ${p.metros_cuadrados} m²`;
+      info.appendChild(title);
+
+      if (entry.location?.address) {
+        const addrEl = document.createElement("p");
+        addrEl.className = "text-[11px] font-medium text-[#588157] mt-0.5 truncate";
+        addrEl.textContent = entry.location.address;
+        info.appendChild(addrEl);
+      }
 
       const sub = document.createElement("p");
       sub.className = "text-slate-600 mt-0.5";
@@ -1016,7 +1111,6 @@
         `${formatEur(v.precio_ajustado)} (${v.precio_m2_estimado.toLocaleString("es-ES")} €/m²) · ` +
         `Score ${v.score_visual_ponderado}/10 · ${entry.savedAt}`;
 
-      info.appendChild(title);
       info.appendChild(sub);
 
       const actions = document.createElement("div");
@@ -1028,8 +1122,7 @@
         "px-2.5 py-1 rounded-lg bg-[#588157] hover:bg-[#3A5A40] text-white font-medium transition";
       loadBtn.textContent = "Ver";
       loadBtn.addEventListener("click", () => {
-        renderAppraisalResult(entry.appraisal, { recordHistory: false });
-        els.resultsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        restoreHistoryEntry(entry);
       });
 
       const delBtn = document.createElement("button");
@@ -1374,15 +1467,29 @@
           });
         });
 
-        if (state.districtsData.has("Salamanca")) {
-          setSelectedLocation({
-            distrito: "Salamanca",
-            micro_barrio: "Recoletos",
-            barrio_oficial: "Recoletos",
-          });
+        if (!state.location.distrito) {
+          if (state.districtsData.has("Salamanca")) {
+            setSelectedLocation({
+              distrito: "Salamanca",
+              micro_barrio: "Recoletos",
+              barrio_oficial: "Recoletos",
+            });
+          } else {
+            const firstDist = (meta.districts || [])[0]?.nombre || "Centro";
+            setSelectedLocation({ distrito: firstDist });
+          }
         } else {
-          const firstDist = (meta.districts || [])[0]?.nombre || "Centro";
-          setSelectedLocation({ distrito: firstDist });
+          const hasCoords = state.location.lat !== null && state.location.lon !== null;
+          updateSelectedZoneUI();
+          renderMapLayers({ fitToFocus: Boolean(state.focusedDistrict && !hasCoords) });
+          updateMapPin(hasCoords && Boolean(state.location.address));
+          if (hasCoords && mapState.map) {
+            mapState.map.setView(
+              [state.location.lat, state.location.lon],
+              state.location.address ? 16 : 14,
+              { animate: false }
+            );
+          }
         }
 
         const m = meta.model?.metrics;
