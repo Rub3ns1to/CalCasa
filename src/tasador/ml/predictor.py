@@ -305,6 +305,15 @@ class TabularPricePredictor:
             seen_signatures.add(sig)
 
             similitud_pct = int(round(max(55.0, min(99.0, 100.0 / (1.0 + dist * 0.75)))))
+            necesita_reforma_r = bool(r[10]) if len(r) >= 15 else False
+            obra_nueva_r = bool(r[11]) if len(r) >= 15 else False
+            if obra_nueva_r:
+                estado_lbl = "Obra nueva"
+            elif necesita_reforma_r:
+                estado_lbl = "A reformar"
+            else:
+                estado_lbl = "Buen estado"
+
             results.append(
                 ComparableProperty(
                     distrito=canonical_dist,
@@ -316,6 +325,7 @@ class TabularPricePredictor:
                     planta=planta,
                     ascensor=bool(asc),
                     exterior=bool(ext),
+                    estado=estado_lbl,
                     precio_estimado=precio,
                     precio_m2=round(precio / max(m2, 1)),
                     similitud_pct=similitud_pct,

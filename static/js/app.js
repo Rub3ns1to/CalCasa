@@ -935,9 +935,40 @@
       const tr = document.createElement("tr");
       tr.className = "hover:bg-[#F5F4EF]/80";
 
-      const cells = [
+      const headCells = [
         { text: comp.micro_barrio || comp.distrito, cls: "py-2.5 pr-3 font-medium text-[#344E41]" },
         { text: comp.tipo_vivienda, cls: "py-2.5 pr-3" },
+      ];
+      headCells.forEach((c) => {
+        const td = document.createElement("td");
+        td.className = c.cls;
+        td.textContent = c.text;
+        tr.appendChild(td);
+      });
+
+      const estadoTd = document.createElement("td");
+      estadoTd.className = "py-2.5 pr-3";
+      if (comp.estado) {
+        const estadoBadge = document.createElement("span");
+        if (comp.estado === "Obra nueva") {
+          estadoBadge.className =
+            "inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200";
+        } else if (comp.estado === "A reformar") {
+          estadoBadge.className =
+            "inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200";
+        } else {
+          estadoBadge.className =
+            "inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F5F4EF] text-[#344E41] border border-[#DAD7CD]";
+        }
+        estadoBadge.textContent = comp.estado;
+        estadoTd.appendChild(estadoBadge);
+      } else {
+        estadoTd.className = "py-2.5 pr-3 text-slate-400";
+        estadoTd.textContent = "—";
+      }
+      tr.appendChild(estadoTd);
+
+      const tailCells = [
         { text: `${comp.metros_cuadrados}`, cls: "py-2.5 pr-3" },
         { text: `${comp.habitaciones}/${comp.banos}`, cls: "py-2.5 pr-3" },
         { text: `${comp.planta}`, cls: "py-2.5 pr-3" },
@@ -945,7 +976,7 @@
         { text: `${comp.precio_m2.toLocaleString("es-ES")} €`, cls: "py-2.5 pr-3" },
       ];
 
-      cells.forEach((c) => {
+      tailCells.forEach((c) => {
         const td = document.createElement("td");
         td.className = c.cls;
         td.textContent = c.text;

@@ -176,6 +176,7 @@ def test_find_comparables_returns_similar_recoletos_witnesses() -> None:
     comparables = predictor.find_comparables(prop, limit=4)
     assert len(comparables) == 4
     assert all(c.micro_barrio == "Recoletos" for c in comparables)
+    assert all(c.estado in {"Obra nueva", "Buen estado", "A reformar"} for c in comparables)
     assert all(c.precio_m2 > 0 and 55 <= c.similitud_pct <= 99 for c in comparables)
 
 
@@ -255,6 +256,7 @@ def test_find_comparables_aligns_with_renovated_visual_score() -> None:
     )
     assert len(comparables) == 4
     assert all(c.micro_barrio == "Concepción" for c in comparables)
+    assert all(c.estado != "A reformar" for c in comparables)
     assert min(c.precio_m2 for c in comparables) >= 3800
 
 

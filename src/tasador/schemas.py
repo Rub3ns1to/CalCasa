@@ -68,6 +68,10 @@ class ComparableProperty(BaseModel):
     planta: int
     ascensor: bool
     exterior: bool
+    estado: str = Field(
+        default="Buen estado",
+        description="Estado real del testigo en el dataset (Obra nueva, Buen estado o A reformar)",
+    )
     precio_estimado: int
     precio_m2: int
     similitud_pct: int

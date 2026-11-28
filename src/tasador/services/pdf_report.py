@@ -683,9 +683,9 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
                 height=4.8,
             )
 
-            col_widths = [44.0, 24.0, 14.0, 16.0, 15.0, 25.0, 20.0, 16.0]
-            headers = ["Zona", "Tipo", "m²", "Hab/B", "Planta", "Precio est.", "€/m²", "Similitud"]
-            aligns = ["L", "L", "R", "C", "R", "R", "R", "C"]
+            col_widths = [34.0, 18.0, 23.0, 11.5, 13.5, 13.0, 23.5, 19.5, 18.0]
+            headers = ["Zona", "Tipo", "Estado", "m²", "Hab/B", "Planta", "Precio est.", "€/m²", "Similitud"]
+            aligns = ["L", "L", "C", "R", "C", "R", "R", "R", "C"]
 
             tx = 18.0
             ty = comp_y + 10.6
@@ -710,9 +710,11 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
                     pdf.rect(tx, ty, sum(col_widths), 5.9, style="F")
 
                 barrio_txt = comp.micro_barrio or comp.distrito
+                estado_txt = comp.estado or "Buen estado"
                 row_vals = [
                     _truncate_to_width(pdf, barrio_txt, col_widths[0] - 2.4),
                     _truncate_to_width(pdf, comp.tipo_vivienda, col_widths[1] - 2.4),
+                    estado_txt,
                     f"{comp.metros_cuadrados}",
                     f"{comp.habitaciones}/{comp.banos}",
                     f"{comp.planta}ª" if comp.planta > 0 else "Bajo",
@@ -725,10 +727,35 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
                 for c_idx, (width, cell_val, al) in enumerate(
                     zip(col_widths, row_vals, aligns, strict=True)
                 ):
-                    if c_idx == len(col_widths) - 1:
+                    if c_idx == 2:
+                        if cell_val == "Obra nueva":
+                            e_fill, e_text, e_border = POS_BG, FOREST, FERN
+                        elif cell_val == "A reformar":
+                            e_fill, e_text, e_border = AMBER_BG, AMBER, AMBER_BORDER
+                        else:
+                            e_fill, e_text, e_border = CREAM, PINE, STONE
+                        pdf.set_font(ff, "B", 6.2)
+                        pill_w = pdf.get_string_width(pdf.txt(cell_val)) + 2.8
+                        pill_x = cx + max(0.5, (width - pill_w) / 2.0)
                         _draw_pill(
                             pdf,
-                            cx + 2.2,
+                            pill_x,
+                            ty + 0.85,
+                            cell_val,
+                            fill=e_fill,
+                            text_color=e_text,
+                            border=e_border,
+                            font_size=6.2,
+                            pad_x=1.4,
+                            height=4.2,
+                        )
+                    elif c_idx == len(col_widths) - 1:
+                        pdf.set_font(ff, "B", 6.6)
+                        sim_w = pdf.get_string_width(pdf.txt(cell_val)) + 3.2
+                        sim_x = cx + max(0.5, (width - sim_w) / 2.0)
+                        _draw_pill(
+                            pdf,
+                            sim_x,
                             ty + 0.85,
                             cell_val,
                             fill=POS_BG,
@@ -739,7 +766,7 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
                             height=4.2,
                         )
                     else:
-                        is_bold_col = c_idx in (0, 5)
+                        is_bold_col = c_idx in (0, 6)
                         pdf.set_font(ff, "B" if is_bold_col else "", 7.5)
                         pdf.set_text_color(*(PINE if is_bold_col else BODY))
                         pdf.set_xy(cx + 1.2, ty + 0.95)
