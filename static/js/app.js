@@ -478,6 +478,19 @@
     }
   }
 
+  function buildMapTooltipContent(title, subtitle) {
+    const wrap = document.createElement("div");
+    const line1 = document.createElement("div");
+    line1.className = "font-semibold";
+    line1.textContent = title;
+    const line2 = document.createElement("div");
+    line2.className = "text-[11px] opacity-85";
+    line2.textContent = subtitle;
+    wrap.appendChild(line1);
+    wrap.appendChild(line2);
+    return wrap;
+  }
+
   function renderMapLayers(options = { fitToFocus: false }) {
     updateMapModeButtons();
     if (typeof L === "undefined" || !mapState.map) return;
@@ -503,23 +516,26 @@
           const info = getZonePriceInfo(distName, null, null);
           const isSelected = distName === state.location.distrito;
           return {
-            color: isSelected ? "#344E41" : "#FFFFFF",
-            weight: isSelected ? 2.5 : 1.3,
+            color: isSelected ? "#344E41" : "#3A5A40",
+            weight: isSelected ? 2.6 : 1.4,
             fillColor: getPriceColor(info.medianaM2),
-            fillOpacity: isSelected ? 0.68 : 0.48,
+            fillOpacity: isSelected ? 0.46 : 0.28,
           };
         },
         onEachFeature: (feature, layer) => {
           const distName = feature.properties.distrito;
           const info = getZonePriceInfo(distName, null, null);
           const priceTxt = info.medianaM2 ? `~${info.medianaM2.toLocaleString("es-ES")} €/m²` : "";
-          layer.bindTooltip(`${distName} · ${priceTxt} · Clic para ver barrios`, {
-            sticky: true,
-            className: "calcasa-map-tooltip",
-          });
+          layer.bindTooltip(
+            buildMapTooltipContent(`${distName} · ${priceTxt}`, "Clic para ver barrios"),
+            {
+              sticky: true,
+              className: "calcasa-map-tooltip",
+            }
+          );
           layer.on({
             mouseover: (e) => {
-              e.target.setStyle({ weight: 2.5, fillOpacity: 0.72 });
+              e.target.setStyle({ weight: 2.6, fillOpacity: 0.50 });
             },
             mouseout: (e) => {
               mapState.activeLayer?.resetStyle(e.target);
@@ -555,11 +571,11 @@
         style: (feature) => {
           const isFocus = feature.properties.distrito === state.focusedDistrict;
           return {
-            color: isFocus ? "#344E41" : "#A3B18A",
+            color: isFocus ? "#344E41" : "#588157",
             weight: isFocus ? 1.8 : 0.9,
             dashArray: isFocus ? null : "3 3",
             fillColor: "#DAD7CD",
-            fillOpacity: isFocus ? 0.05 : 0.14,
+            fillOpacity: isFocus ? 0.03 : 0.06,
           };
         },
       }).addTo(mapState.map);
@@ -588,9 +604,9 @@
             candidateKey === selectedKey;
           return {
             color: isSelected ? "#344E41" : "#FFFFFF",
-            weight: isSelected ? 2.5 : 1.1,
+            weight: isSelected ? 2.5 : 1.2,
             fillColor: getPriceColor(info.medianaM2),
-            fillOpacity: isSelected ? 0.74 : 0.48,
+            fillOpacity: isSelected ? 0.48 : 0.28,
           };
         },
         onEachFeature: (feature, layer) => {
@@ -598,13 +614,16 @@
           const info = getZonePriceInfo(p.distrito, p.micro_barrio, p.barrio_oficial);
           const labelName = p.micro_barrio || p.barrio_oficial;
           const priceTxt = info.medianaM2 ? `~${info.medianaM2.toLocaleString("es-ES")} €/m²` : "";
-          layer.bindTooltip(`${labelName} (${p.distrito}) · ${priceTxt}`, {
-            sticky: true,
-            className: "calcasa-map-tooltip",
-          });
+          layer.bindTooltip(
+            buildMapTooltipContent(`${labelName} (${p.distrito})`, priceTxt || "Madrid"),
+            {
+              sticky: true,
+              className: "calcasa-map-tooltip",
+            }
+          );
           layer.on({
             mouseover: (e) => {
-              e.target.setStyle({ weight: 2.3, fillOpacity: 0.74 });
+              e.target.setStyle({ weight: 2.3, fillOpacity: 0.50 });
             },
             mouseout: (e) => {
               mapState.activeLayer?.resetStyle(e.target);
@@ -854,11 +873,13 @@
       maxZoom: 17,
       zoomControl: true,
     });
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO · CartoCiudad IGN",
-      subdomains: "abcd",
-      maxZoom: 19,
-    }).addTo(mapState.map);
+    L.tileLayer(
+      "https://www.ign.es/wmts/ign-base?layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
+      {
+        attribution: "&copy; IGN España (IGNBaseTodo · CartoCiudad)",
+        maxZoom: 18,
+      }
+    ).addTo(mapState.map);
   }
 
   function renderPhotoPreviews() {
