@@ -26,6 +26,7 @@ dependencies = [
     "xgboost>=2.1,<4.0",
     "joblib>=1.4,<2.0",
     "fpdf2>=2.8,<3.0",
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]

@@ -199,7 +199,13 @@ class TabularPricePredictor:
         factors.sort(key=lambda item: abs(item.impacto_eur), reverse=True)
         return factors[:5]
 
-    def find_comparables(self, prop: PropertyInput, limit: int = 4) -> list[ComparableProperty]:
+    def find_comparables(
+        self,
+        prop: PropertyInput,
+        limit: int = 4,
+        visual_score: float | None = None,
+        reference_price_m2: float | None = None,
+    ) -> list[ComparableProperty]:
         """Busca los ``limit`` testigos anonimizados más similares de la zona."""
         rows = self._comparables_index.get("rows")
         if not rows:
@@ -229,10 +235,29 @@ class TabularPricePredictor:
                 if len(micro_rows) >= limit:
                     candidates = micro_rows
 
+        if visual_score is not None and visual_score >= 6.5:
+            non_renewal = [r for r in candidates if not (len(r) >= 15 and r[10] == 1)]
+            if len(non_renewal) >= limit:
+                candidates = non_renewal
+
+        if reference_price_m2 is not None and reference_price_m2 > 0:
+            min_ratio = 0.75 if (visual_score is None or visual_score >= 6.0) else 0.60
+            max_ratio = 1.38
+            band_rows = [
+                r
+                for r in candidates
+                if min_ratio * reference_price_m2
+                <= (r[9] / max(r[3], 1))
+                <= max_ratio * reference_price_m2
+            ]
+            if len(band_rows) >= limit:
+                candidates = band_rows
+
         area_ref = max(prop.metros_cuadrados, 30.0)
         scored: list[tuple[float, list[int]]] = []
         for r in candidates:
-            _, _, tipo_idx, m2, hab, banos, planta, asc, ext, _precio = r
+            m2, hab, banos, planta, asc, ext, precio = r[3], r[4], r[5], r[6], r[7], r[8], r[9]
+            tipo_idx = r[2]
             tipo_name = tipos[tipo_idx] if 0 <= tipo_idx < len(tipos) else "Piso"
             dist = (
                 3.0 * abs(m2 - prop.metros_cuadrados) / area_ref
@@ -243,6 +268,24 @@ class TabularPricePredictor:
                 + (0.0 if bool(asc) == prop.ascensor else 0.4)
                 + 0.06 * abs(planta - prop.planta)
             )
+            if len(r) >= 15:
+                necesita_reforma, obra_nueva, terraza, garaje, aire = r[10], r[11], r[12], r[13], r[14]
+                dist += 0.0 if bool(terraza) == prop.terraza else 0.18
+                dist += 0.0 if bool(garaje) == prop.garaje else 0.22
+                dist += 0.0 if bool(aire) == prop.aire_acondicionado else 0.20
+                if visual_score is not None:
+                    if visual_score >= 6.5 and necesita_reforma:
+                        dist += 1.8
+                    elif visual_score <= 4.5:
+                        if necesita_reforma:
+                            dist = max(0.0, dist - 0.25)
+                        elif obra_nueva:
+                            dist += 0.6
+
+            if reference_price_m2 is not None and reference_price_m2 > 0:
+                comp_pm2 = precio / max(m2, 1)
+                dist += 0.45 * abs(comp_pm2 - reference_price_m2) / reference_price_m2
+
             scored.append((dist, r))
 
         scored.sort(key=lambda item: item[0])
@@ -250,7 +293,9 @@ class TabularPricePredictor:
         results: list[ComparableProperty] = []
         seen_signatures: set[tuple[Any, ...]] = set()
         for dist, r in scored:
-            _, micro_idx, tipo_idx, m2, hab, banos, planta, asc, ext, precio = r
+            micro_idx, tipo_idx, m2, hab, banos, planta, asc, ext, precio = (
+                r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]
+            )
             micro_name = micro_barrios[micro_idx] if 0 <= micro_idx < len(micro_barrios) else None
             tipo_name = tipos[tipo_idx] if 0 <= tipo_idx < len(tipos) else "Piso"
 

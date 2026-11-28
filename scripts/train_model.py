@@ -58,6 +58,19 @@ KAGGLE_NEIGHBORHOOD_RE = re.compile(
     r"Neighborhood\s+\d+:\s+(.+?)\s+\([^)]*\)\s+-\s+District\s+\d+:\s+(.+)"
 )
 
+MONOTONE_CONSTRAINTS: dict[str, int] = {
+    "num__metros_cuadrados": 1,
+    "num__ascensor": 1,
+    "num__exterior": 1,
+    "num__terraza": 1,
+    "num__garaje": 1,
+    "num__aire_acondicionado": 1,
+    "num__trastero": 1,
+    "num__obra_nueva": 1,
+    "num__necesita_reforma": -1,
+    "num__sin_ascensor_planta_alta": -1,
+}
+
 
 def _find_column(columns: pd.Index, candidates: list[str]) -> str | None:
     lower_map = {col.lower().strip(): col for col in columns}
@@ -255,9 +268,9 @@ def normalize_raw_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _build_preprocessor(scale_numeric: bool = False) -> ColumnTransformer:
+def _build_preprocessor(scale_numeric: bool = False, pandas_output: bool = False) -> ColumnTransformer:
     num_transformer: Any = StandardScaler() if scale_numeric else "passthrough"
-    return ColumnTransformer(
+    preprocessor = ColumnTransformer(
         transformers=[
             (
                 "cat",
@@ -267,6 +280,9 @@ def _build_preprocessor(scale_numeric: bool = False) -> ColumnTransformer:
             ("num", num_transformer, NUMERIC_FEATURES),
         ]
     )
+    if pandas_output:
+        preprocessor.set_output(transform="pandas")
+    return preprocessor
 
 
 def build_ridge_pipeline() -> Pipeline:
@@ -309,7 +325,7 @@ def build_histgb_pipeline(seed: int = 42) -> Pipeline:
 
 
 def build_training_pipeline(seed: int = 42) -> Pipeline:
-    """Construye el Pipeline principal XGBoost con target logarítmico."""
+    """Construye el Pipeline principal XGBoost con target logarítmico y restricciones monotónicas."""
     xgb = XGBRegressor(
         n_estimators=450,
         max_depth=6,
@@ -318,12 +334,13 @@ def build_training_pipeline(seed: int = 42) -> Pipeline:
         colsample_bytree=0.80,
         reg_lambda=2.0,
         min_child_weight=3,
+        monotone_constraints=MONOTONE_CONSTRAINTS,
         random_state=seed,
         n_jobs=-1,
     )
     return Pipeline(
         [
-            ("prep", _build_preprocessor(scale_numeric=False)),
+            ("prep", _build_preprocessor(scale_numeric=False, pandas_output=True)),
             (
                 "model",
                 TransformedTargetRegressor(
@@ -400,7 +417,7 @@ def train_and_save(
     df = normalize_raw_dataframe(raw_df)
 
     if market_factor is None:
-        market_factor = 1.35 if "houses_madrid" in dataset_path.name.lower() else 1.0
+        market_factor = 1.50 if "houses_madrid" in dataset_path.name.lower() else 1.0
 
     X = build_feature_dataframe(df)
     y = df["precio"].to_numpy(dtype=float)
@@ -494,6 +511,11 @@ def train_and_save(
                 1 if bool(row.ascensor) else 0,
                 1 if bool(row.exterior) else 0,
                 int(scaled_prices[row_idx]),
+                1 if bool(row.necesita_reforma) else 0,
+                1 if bool(row.obra_nueva) else 0,
+                1 if bool(row.terraza) else 0,
+                1 if bool(row.garaje) else 0,
+                1 if bool(row.aire_acondicionado) else 0,
             ]
         )
 
@@ -513,7 +535,7 @@ def train_and_save(
     )
 
     metadata: dict[str, Any] = {
-        "algorithm": "XGBRegressor + TransformedTargetRegressor(log1p)",
+        "algorithm": "XGBRegressor (monotónico) + TransformedTargetRegressor(log1p)",
         "dataset_source": str(dataset_path.name),
         "dataset_year_note": year_note,
         "market_update_factor": round(float(market_factor), 4),
@@ -563,7 +585,7 @@ def main() -> None:
         "--market-factor",
         type=float,
         default=None,
-        help="Factor de actualización temporal sobre los precios del CSV (por defecto 1.35 para houses_Madrid.csv).",
+        help="Factor de actualización temporal sobre los precios del CSV (por defecto 1.50 para houses_Madrid.csv).",
     )
     args = parser.parse_args()
 

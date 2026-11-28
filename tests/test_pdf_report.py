@@ -8,7 +8,7 @@ from tasador.schemas import (
     ValuationBreakdown,
     VisionAssessment,
 )
-from tasador.services.pdf_report import generate_appraisal_pdf
+from tasador.services.pdf_report import _now_madrid, generate_appraisal_pdf
 
 
 def test_pdf_report_delicias_openrouter_single_page() -> None:
@@ -106,6 +106,9 @@ def test_pdf_report_delicias_openrouter_single_page() -> None:
     assert pdf_bytes.startswith(b"%PDF")
     assert len(pdf_bytes) > 5000
     assert pdf_bytes.count(b"/Type /Page") - pdf_bytes.count(b"/Type /Pages") == 1
+    assert b"/URI" not in pdf_bytes
+    assert b"/Annot" not in pdf_bytes
+    assert b"onrender.com" not in pdf_bytes
 
 
 def test_pdf_report_handles_long_strings_negative_values_and_no_comparables() -> None:
@@ -187,3 +190,11 @@ def test_pdf_report_handles_long_strings_negative_values_and_no_comparables() ->
     assert pdf_bytes.startswith(b"%PDF")
     assert len(pdf_bytes) > 5000
     assert pdf_bytes.count(b"/Type /Page") - pdf_bytes.count(b"/Type /Pages") == 1
+    assert b"/URI" not in pdf_bytes
+    assert b"/Annot" not in pdf_bytes
+    assert b"onrender.com" not in pdf_bytes
+
+
+def test_pdf_timestamp_uses_madrid_timezone() -> None:
+    now_madrid = _now_madrid()
+    assert getattr(now_madrid.tzinfo, "key", None) == "Europe/Madrid"

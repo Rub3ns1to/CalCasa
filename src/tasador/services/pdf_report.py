@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fpdf import FPDF
 
@@ -48,6 +49,13 @@ def _fmt_eur(amount: int) -> str:
     return f"{amount:,}".replace(",", ".") + " €"
 
 
+def _now_madrid() -> datetime:
+    try:
+        return datetime.now(ZoneInfo("Europe/Madrid"))
+    except Exception:
+        return datetime.now()
+
+
 class _AppraisalPDF(FPDF):
     """Documento A4 editorial con soporte Unicode automático y fallback seguro."""
 
@@ -58,6 +66,10 @@ class _AppraisalPDF(FPDF):
         self._configure_fonts()
         self.set_auto_page_break(auto=False)
         self.set_margins(14, 14, 14)
+        self.set_title("Informe de Tasación Inmobiliaria - CalCasa Madrid")
+        self.set_author("Rubén García Núñez")
+        self.set_creator("CalCasa - Tasador Inmobiliario Multimodal")
+        self.set_subject("Estimación orientativa del valor de mercado en Madrid")
 
     def _configure_fonts(self) -> None:
         for regular_path, bold_path in _FONT_CANDIDATES:
@@ -265,7 +277,7 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
     pdf.set_text_color(*STONE)
     pdf.cell(96, 5.0, pdf.txt("Informe Ejecutivo de Tasación Inmobiliaria"))
 
-    fecha = datetime.now().strftime("%d/%m/%Y · %H:%M")
+    fecha = _now_madrid().strftime("%d/%m/%Y · %H:%M")
     pdf.set_xy(130, 6.2)
     pdf.set_font(ff, "", 7.8)
     pdf.set_text_color(*STONE)
@@ -767,7 +779,7 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
     pdf.set_xy(156, 282.2)
     pdf.set_font(ff, "B", 7.3)
     pdf.set_text_color(*FERN)
-    pdf.cell(40, 4.0, "calcasa.onrender.com", align="R", link="https://calcasa.onrender.com/")
+    pdf.cell(40, 4.0, pdf.txt("CalCasa · Madrid"), align="R")
 
     pdf.set_xy(14, 286.6)
     pdf.set_font(ff, "", 6.9)

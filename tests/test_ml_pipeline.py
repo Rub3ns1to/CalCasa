@@ -179,6 +179,85 @@ def test_find_comparables_returns_similar_recoletos_witnesses() -> None:
     assert all(c.precio_m2 > 0 and 55 <= c.similitud_pct <= 99 for c in comparables)
 
 
+def test_positive_amenities_never_reduce_price() -> None:
+    predictor = _load_predictor()
+    cases = [
+        PropertyInput(
+            barrio="Ciudad Lineal",
+            micro_barrio="Concepción",
+            tipo_vivienda="Piso",
+            metros_cuadrados=76.0,
+            habitaciones=2,
+            banos=1,
+            planta=5,
+            ascensor=False,
+            exterior=False,
+            terraza=False,
+            garaje=False,
+            aire_acondicionado=False,
+            trastero=False,
+        ),
+        PropertyInput(
+            barrio="Salamanca",
+            micro_barrio="Recoletos",
+            tipo_vivienda="Piso",
+            metros_cuadrados=95.0,
+            habitaciones=3,
+            banos=2,
+            planta=3,
+            ascensor=False,
+            exterior=False,
+            terraza=False,
+            garaje=False,
+            aire_acondicionado=False,
+            trastero=False,
+        ),
+    ]
+    positive_fields = (
+        "terraza",
+        "garaje",
+        "aire_acondicionado",
+        "trastero",
+        "ascensor",
+        "exterior",
+    )
+    for base_prop in cases:
+        price_without, _ = predictor.predict_base_price(base_prop)
+        for field in positive_fields:
+            with_amenity = base_prop.model_copy(update={field: True})
+            price_with, _ = predictor.predict_base_price(with_amenity)
+            assert price_with >= price_without - 1e-6, (
+                f"{field} redujo el precio en {base_prop.micro_barrio}: "
+                f"{price_with} < {price_without}"
+            )
+
+
+def test_find_comparables_aligns_with_renovated_visual_score() -> None:
+    predictor = _load_predictor()
+    prop = PropertyInput(
+        barrio="Ciudad Lineal",
+        micro_barrio="Concepción",
+        tipo_vivienda="Piso",
+        metros_cuadrados=76.0,
+        habitaciones=2,
+        banos=1,
+        planta=5,
+        ascensor=True,
+        exterior=True,
+        terraza=True,
+        aire_acondicionado=True,
+    )
+    comparables = predictor.find_comparables(
+        prop,
+        limit=4,
+        visual_score=8.0,
+        reference_price_m2=5400,
+    )
+    assert len(comparables) == 4
+    assert all(c.micro_barrio == "Concepción" for c in comparables)
+    assert min(c.precio_m2 for c in comparables) >= 3800
+
+
 def test_resolve_base_dir_falls_back_to_cwd_for_wheel_install(tmp_path: Path) -> None:
     fake_site_pkg = tmp_path / "venv" / "lib" / "python3.11" / "site-packages" / "tasador" / "config.py"
     fake_site_pkg.parent.mkdir(parents=True)

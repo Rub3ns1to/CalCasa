@@ -18,9 +18,9 @@ FROM python:3.11-slim
 LABEL org.opencontainers.image.title="CalCasa · Tasador Inmobiliario Multimodal (Madrid)"
 LABEL org.opencontainers.image.authors="Rubén García Núñez"
 
-# libgomp1 es necesario para OpenMP de XGBoost; fonts-dejavu-core para Unicode (€) en informes PDF
+# libgomp1 es necesario para OpenMP de XGBoost; fonts-dejavu-core para Unicode (€) y tzdata para hora Europe/Madrid
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 fonts-dejavu-core \
+    && apt-get install -y --no-install-recommends libgomp1 fonts-dejavu-core tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 # Usuario no-root UID 1000 (estándar seguro y compatible con Hugging Face Spaces)
@@ -35,6 +35,7 @@ COPY --chown=appuser:appuser models ./models
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    TZ=Europe/Madrid \
     PORT=8000
 
 USER appuser

@@ -1,9 +1,9 @@
 {
-  "algorithm": "XGBRegressor + TransformedTargetRegressor(log1p)",
+  "algorithm": "XGBRegressor (monotónico) + TransformedTargetRegressor(log1p)",
   "dataset_source": "houses_Madrid.csv",
-  "dataset_year_note": "Dataset Kaggle Madrid (21,551 viviendas) actualizado con factor de mercado ×1.35",
-  "market_update_factor": 1.35,
-  "trained_at_utc": "2026-11-25T10:07:12.662495+00:00",
+  "dataset_year_note": "Dataset Kaggle Madrid (21,551 viviendas) actualizado con factor de mercado ×1.50",
+  "market_update_factor": 1.5,
+  "trained_at_utc": "2026-11-28T18:38:14.179673+00:00",
   "total_rows": 21551,
   "training_rows": 17240,
   "test_rows": 4311,
@@ -30,13 +30,13 @@
     "es_bajo"
   ],
   "metrics": {
-    "test_r2": 0.9101,
-    "test_mae_eur": 96029.41,
-    "test_rmse_eur": 202810.84,
-    "test_mape_pct": 14.42,
-    "test_medape_pct": 11.04,
-    "cv5_r2": 0.9131,
-    "cv5_mape_pct": 14.46
+    "test_r2": 0.9082,
+    "test_mae_eur": 98436.07,
+    "test_rmse_eur": 204915.07,
+    "test_mape_pct": 15.06,
+    "test_medape_pct": 11.22,
+    "cv5_r2": 0.9112,
+    "cv5_mape_pct": 15.13
   },
   "benchmark": [
     {
@@ -57,41 +57,37 @@
     },
     {
       "modelo": "XGBoost (Seleccionado)",
-      "r2": 0.9101,
-      "mae_eur": 96029.41,
-      "rmse_eur": 202810.84,
-      "mape_pct": 14.42,
-      "medape_pct": 11.04
+      "r2": 0.9082,
+      "mae_eur": 98436.07,
+      "rmse_eur": 204915.07,
+      "mape_pct": 15.06,
+      "medape_pct": 11.22
     }
   ],
   "feature_importances": [
     {
       "grupo": "Ubicación (Distrito y Barrio)",
-      "importancia_pct": 75.2
+      "importancia_pct": 64.7
     },
     {
       "grupo": "Superficie y distribución",
-      "importancia_pct": 9.3
-    },
-    {
-      "grupo": "Baños",
-      "importancia_pct": 9.3
+      "importancia_pct": 15.3
     },
     {
       "grupo": "Planta y ascensor",
-      "importancia_pct": 4.2
+      "importancia_pct": 13.0
+    },
+    {
+      "grupo": "Baños",
+      "importancia_pct": 5.3
     },
     {
       "grupo": "Tipo de vivienda",
-      "importancia_pct": 0.8
+      "importancia_pct": 0.7
     },
     {
       "grupo": "Estado / Obra nueva",
       "importancia_pct": 0.4
-    },
-    {
-      "grupo": "Orientación exterior",
-      "importancia_pct": 0.2
     },
     {
       "grupo": "Garaje",
@@ -102,704 +98,708 @@
       "importancia_pct": 0.2
     },
     {
-      "grupo": "Terraza",
+      "grupo": "Orientación exterior",
       "importancia_pct": 0.1
     },
     {
       "grupo": "Trastero",
       "importancia_pct": 0.1
+    },
+    {
+      "grupo": "Terraza",
+      "importancia_pct": 0.0
     }
   ],
   "district_median_m2": {
-    "Arganzuela": 5436,
-    "Barajas": 4390,
-    "Carabanchel": 2972,
-    "Centro": 7114,
-    "Chamartín": 7009,
-    "Chamberí": 7455,
-    "Ciudad Lineal": 4271,
-    "Fuencarral-El Pardo": 4806,
-    "Hortaleza": 5181,
-    "Latina": 3264,
-    "Moncloa-Aravaca": 5335,
-    "Moratalaz": 3520,
-    "Puente de Vallecas": 2689,
-    "Retiro": 6097,
-    "Salamanca": 8361,
-    "Tetuán": 5139,
-    "Usera": 2801,
-    "Vicálvaro": 3200,
-    "Villa de Vallecas": 3348,
-    "Villaverde": 2485
+    "Arganzuela": 6039,
+    "Barajas": 4878,
+    "Carabanchel": 3303,
+    "Centro": 7904,
+    "Chamartín": 7787,
+    "Chamberí": 8284,
+    "Ciudad Lineal": 4746,
+    "Fuencarral-El Pardo": 5340,
+    "Hortaleza": 5757,
+    "Latina": 3627,
+    "Moncloa-Aravaca": 5927,
+    "Moratalaz": 3911,
+    "Puente de Vallecas": 2988,
+    "Retiro": 6774,
+    "Salamanca": 9290,
+    "Tetuán": 5710,
+    "Usera": 3112,
+    "Vicálvaro": 3555,
+    "Villa de Vallecas": 3720,
+    "Villaverde": 2762
   },
   "neighborhoods_by_district": {
     "Arganzuela": [
       {
         "nombre": "Acacias",
-        "mediana_m2": 5416,
+        "mediana_m2": 6018,
         "muestras": 180
       },
       {
         "nombre": "Chopera",
-        "mediana_m2": 4885,
+        "mediana_m2": 5428,
         "muestras": 145
       },
       {
         "nombre": "Delicias",
-        "mediana_m2": 5229,
+        "mediana_m2": 5810,
         "muestras": 216
       },
       {
         "nombre": "Imperial",
-        "mediana_m2": 5810,
+        "mediana_m2": 6456,
         "muestras": 161
       },
       {
         "nombre": "Legazpi",
-        "mediana_m2": 5971,
+        "mediana_m2": 6635,
         "muestras": 144
       },
       {
         "nombre": "Palos de Moguer",
-        "mediana_m2": 5513,
+        "mediana_m2": 6125,
         "muestras": 157
       }
     ],
     "Barajas": [
       {
         "nombre": "Alameda de Osuna",
-        "mediana_m2": 4411,
+        "mediana_m2": 4901,
         "muestras": 13
       },
       {
         "nombre": "Campo de las Naciones-Corralejos",
-        "mediana_m2": 4759,
+        "mediana_m2": 5288,
         "muestras": 9
       },
       {
         "nombre": "Casco Histórico de Barajas",
-        "mediana_m2": 4268,
+        "mediana_m2": 4743,
         "muestras": 6
       },
       {
         "nombre": "Timón",
-        "mediana_m2": 3701,
+        "mediana_m2": 4112,
         "muestras": 6
       }
     ],
     "Carabanchel": [
       {
         "nombre": "Abrantes",
-        "mediana_m2": 2699,
+        "mediana_m2": 2999,
         "muestras": 196
       },
       {
         "nombre": "Buena Vista",
-        "mediana_m2": 2891,
+        "mediana_m2": 3212,
         "muestras": 159
       },
       {
         "nombre": "Comillas",
-        "mediana_m2": 3517,
+        "mediana_m2": 3908,
         "muestras": 128
       },
       {
         "nombre": "Opañel",
-        "mediana_m2": 3050,
+        "mediana_m2": 3389,
         "muestras": 172
       },
       {
         "nombre": "Pau de Carabanchel",
-        "mediana_m2": 4026,
+        "mediana_m2": 4473,
         "muestras": 86
       },
       {
         "nombre": "Puerta Bonita",
-        "mediana_m2": 2700,
+        "mediana_m2": 3000,
         "muestras": 234
       },
       {
         "nombre": "San Isidro",
-        "mediana_m2": 3077,
+        "mediana_m2": 3419,
         "muestras": 276
       },
       {
         "nombre": "Vista Alegre",
-        "mediana_m2": 2865,
+        "mediana_m2": 3183,
         "muestras": 252
       }
     ],
     "Centro": [
       {
         "nombre": "Chueca-Justicia",
-        "mediana_m2": 8221,
+        "mediana_m2": 9134,
         "muestras": 341
       },
       {
         "nombre": "Huertas-Cortes",
-        "mediana_m2": 7188,
+        "mediana_m2": 7986,
         "muestras": 174
       },
       {
         "nombre": "Lavapiés-Embajadores",
-        "mediana_m2": 5950,
+        "mediana_m2": 6611,
         "muestras": 385
       },
       {
         "nombre": "Malasaña-Universidad",
-        "mediana_m2": 7755,
+        "mediana_m2": 8617,
         "muestras": 485
       },
       {
         "nombre": "Palacio",
-        "mediana_m2": 6532,
+        "mediana_m2": 7258,
         "muestras": 269
       },
       {
         "nombre": "Sol",
-        "mediana_m2": 7182,
+        "mediana_m2": 7980,
         "muestras": 129
       }
     ],
     "Chamartín": [
       {
         "nombre": "Bernabéu-Hispanoamérica",
-        "mediana_m2": 7004,
+        "mediana_m2": 7782,
         "muestras": 384
       },
       {
         "nombre": "Castilla",
-        "mediana_m2": 5894,
+        "mediana_m2": 6549,
         "muestras": 161
       },
       {
         "nombre": "Ciudad Jardín",
-        "mediana_m2": 6532,
+        "mediana_m2": 7258,
         "muestras": 114
       },
       {
         "nombre": "El Viso",
-        "mediana_m2": 8467,
+        "mediana_m2": 9408,
         "muestras": 444
       },
       {
         "nombre": "Nueva España",
-        "mediana_m2": 7425,
+        "mediana_m2": 8250,
         "muestras": 344
       },
       {
         "nombre": "Prosperidad",
-        "mediana_m2": 5803,
+        "mediana_m2": 6448,
         "muestras": 365
       }
     ],
     "Chamberí": [
       {
         "nombre": "Almagro",
-        "mediana_m2": 9288,
+        "mediana_m2": 10320,
         "muestras": 422
       },
       {
         "nombre": "Arapiles",
-        "mediana_m2": 6786,
+        "mediana_m2": 7541,
         "muestras": 231
       },
       {
         "nombre": "Gaztambide",
-        "mediana_m2": 6543,
+        "mediana_m2": 7270,
         "muestras": 273
       },
       {
         "nombre": "Nuevos Ministerios-Ríos Rosas",
-        "mediana_m2": 7181,
+        "mediana_m2": 7979,
         "muestras": 284
       },
       {
         "nombre": "Trafalgar",
-        "mediana_m2": 8438,
+        "mediana_m2": 9375,
         "muestras": 334
       },
       {
         "nombre": "Vallehermoso",
-        "mediana_m2": 6113,
+        "mediana_m2": 6792,
         "muestras": 202
       }
     ],
     "Ciudad Lineal": [
       {
         "nombre": "Atalaya",
-        "mediana_m2": 5811,
+        "mediana_m2": 6457,
         "muestras": 37
       },
       {
         "nombre": "Colina",
-        "mediana_m2": 5749,
+        "mediana_m2": 6388,
         "muestras": 84
       },
       {
         "nombre": "Concepción",
-        "mediana_m2": 4420,
+        "mediana_m2": 4911,
         "muestras": 128
       },
       {
         "nombre": "Costillares",
-        "mediana_m2": 5492,
+        "mediana_m2": 6102,
         "muestras": 152
       },
       {
         "nombre": "Pueblo Nuevo",
-        "mediana_m2": 3645,
+        "mediana_m2": 4050,
         "muestras": 337
       },
       {
         "nombre": "Quintana",
-        "mediana_m2": 4050,
+        "mediana_m2": 4500,
         "muestras": 139
       },
       {
         "nombre": "San Juan Bautista",
-        "mediana_m2": 5625,
+        "mediana_m2": 6250,
         "muestras": 97
       },
       {
         "nombre": "San Pascual",
-        "mediana_m2": 5028,
+        "mediana_m2": 5586,
         "muestras": 103
       },
       {
         "nombre": "Ventas",
-        "mediana_m2": 3647,
+        "mediana_m2": 4052,
         "muestras": 275
       }
     ],
     "Fuencarral-El Pardo": [
       {
         "nombre": "Arroyo del Fresno",
-        "mediana_m2": 5117,
+        "mediana_m2": 5686,
         "muestras": 29
       },
       {
         "nombre": "El Pardo",
-        "mediana_m2": 4688,
+        "mediana_m2": 5208,
         "muestras": 13
       },
       {
         "nombre": "Fuentelarreina",
-        "mediana_m2": 4398,
+        "mediana_m2": 4886,
         "muestras": 77
       },
       {
         "nombre": "La Paz",
-        "mediana_m2": 4821,
+        "mediana_m2": 5357,
         "muestras": 117
       },
       {
         "nombre": "Las Tablas",
-        "mediana_m2": 5672,
+        "mediana_m2": 6303,
         "muestras": 137
       },
       {
         "nombre": "Mirasierra",
-        "mediana_m2": 5271,
+        "mediana_m2": 5857,
         "muestras": 174
       },
       {
         "nombre": "Montecarmelo",
-        "mediana_m2": 6102,
+        "mediana_m2": 6780,
         "muestras": 84
       },
       {
         "nombre": "Peñagrande",
-        "mediana_m2": 4431,
+        "mediana_m2": 4923,
         "muestras": 294
       },
       {
         "nombre": "Pilar",
-        "mediana_m2": 4363,
+        "mediana_m2": 4848,
         "muestras": 149
       },
       {
         "nombre": "Tres Olivos - Valverde",
-        "mediana_m2": 3762,
+        "mediana_m2": 4180,
         "muestras": 135
       }
     ],
     "Hortaleza": [
       {
         "nombre": "Apóstol Santiago",
-        "mediana_m2": 4003,
+        "mediana_m2": 4448,
         "muestras": 64
       },
       {
         "nombre": "Canillas",
-        "mediana_m2": 4386,
+        "mediana_m2": 4874,
         "muestras": 212
       },
       {
         "nombre": "Conde Orgaz-Piovera",
-        "mediana_m2": 5736,
+        "mediana_m2": 6374,
         "muestras": 444
       },
       {
         "nombre": "Palomas",
-        "mediana_m2": 5062,
+        "mediana_m2": 5625,
         "muestras": 115
       },
       {
         "nombre": "Pinar del Rey",
-        "mediana_m2": 3884,
+        "mediana_m2": 4316,
         "muestras": 203
       },
       {
         "nombre": "Sanchinarro",
-        "mediana_m2": 6075,
+        "mediana_m2": 6750,
         "muestras": 228
       },
       {
         "nombre": "Valdebebas - Valdefuentes",
-        "mediana_m2": 5223,
+        "mediana_m2": 5803,
         "muestras": 149
       },
       {
         "nombre": "Virgen del Cortijo - Manoteras",
-        "mediana_m2": 4878,
+        "mediana_m2": 5420,
         "muestras": 53
       }
     ],
     "Latina": [
       {
         "nombre": "Aluche",
-        "mediana_m2": 3118,
+        "mediana_m2": 3464,
         "muestras": 153
       },
       {
         "nombre": "Campamento",
-        "mediana_m2": 3099,
+        "mediana_m2": 3444,
         "muestras": 56
       },
       {
         "nombre": "Cuatro Vientos",
-        "mediana_m2": 3703,
+        "mediana_m2": 4114,
         "muestras": 2
       },
       {
         "nombre": "Los Cármenes",
-        "mediana_m2": 3700,
+        "mediana_m2": 4111,
         "muestras": 75
       },
       {
         "nombre": "Lucero",
-        "mediana_m2": 3286,
+        "mediana_m2": 3651,
         "muestras": 159
       },
       {
         "nombre": "Puerta del Ángel",
-        "mediana_m2": 3753,
+        "mediana_m2": 4170,
         "muestras": 212
       },
       {
         "nombre": "Águilas",
-        "mediana_m2": 3003,
+        "mediana_m2": 3336,
         "muestras": 93
       }
     ],
     "Moncloa-Aravaca": [
       {
         "nombre": "Aravaca",
-        "mediana_m2": 4945,
+        "mediana_m2": 5494,
         "muestras": 412
       },
       {
         "nombre": "Argüelles",
-        "mediana_m2": 6750,
+        "mediana_m2": 7500,
         "muestras": 347
       },
       {
         "nombre": "Casa de Campo",
-        "mediana_m2": 4880,
+        "mediana_m2": 5422,
         "muestras": 78
       },
       {
         "nombre": "Ciudad Universitaria",
-        "mediana_m2": 5116,
+        "mediana_m2": 5684,
         "muestras": 281
       },
       {
         "nombre": "El Plantío",
-        "mediana_m2": 3750,
+        "mediana_m2": 4167,
         "muestras": 111
       },
       {
         "nombre": "Valdemarín",
-        "mediana_m2": 5850,
+        "mediana_m2": 6500,
         "muestras": 178
       },
       {
         "nombre": "Valdezarza",
-        "mediana_m2": 4091,
+        "mediana_m2": 4545,
         "muestras": 148
       }
     ],
     "Moratalaz": [
       {
         "nombre": "Fontarrón",
-        "mediana_m2": 3054,
+        "mediana_m2": 3394,
         "muestras": 78
       },
       {
         "nombre": "Horcajo",
-        "mediana_m2": 3574,
+        "mediana_m2": 3971,
         "muestras": 11
       },
       {
         "nombre": "Marroquina",
-        "mediana_m2": 4021,
+        "mediana_m2": 4468,
         "muestras": 79
       },
       {
         "nombre": "Media Legua",
-        "mediana_m2": 3763,
+        "mediana_m2": 4182,
         "muestras": 46
       },
       {
         "nombre": "Pavones",
-        "mediana_m2": 2989,
+        "mediana_m2": 3321,
         "muestras": 19
       },
       {
         "nombre": "Vinateros",
-        "mediana_m2": 3471,
+        "mediana_m2": 3856,
         "muestras": 54
       }
     ],
     "Puente de Vallecas": [
       {
         "nombre": "Entrevías",
-        "mediana_m2": 2081,
+        "mediana_m2": 2312,
         "muestras": 118
       },
       {
         "nombre": "Numancia",
-        "mediana_m2": 2784,
+        "mediana_m2": 3094,
         "muestras": 251
       },
       {
         "nombre": "Palomeras Bajas",
-        "mediana_m2": 2819,
+        "mediana_m2": 3132,
         "muestras": 159
       },
       {
         "nombre": "Palomeras sureste",
-        "mediana_m2": 2880,
+        "mediana_m2": 3200,
         "muestras": 182
       },
       {
         "nombre": "Portazgo",
-        "mediana_m2": 2546,
+        "mediana_m2": 2829,
         "muestras": 91
       },
       {
         "nombre": "San Diego",
-        "mediana_m2": 2669,
+        "mediana_m2": 2965,
         "muestras": 308
       }
     ],
     "Retiro": [
       {
         "nombre": "Adelfas",
-        "mediana_m2": 5727,
+        "mediana_m2": 6364,
         "muestras": 129
       },
       {
         "nombre": "Estrella",
-        "mediana_m2": 5554,
+        "mediana_m2": 6171,
         "muestras": 121
       },
       {
         "nombre": "Ibiza",
-        "mediana_m2": 7670,
+        "mediana_m2": 8523,
         "muestras": 183
       },
       {
         "nombre": "Jerónimos",
-        "mediana_m2": 10253,
+        "mediana_m2": 11392,
         "muestras": 129
       },
       {
         "nombre": "Niño Jesús",
-        "mediana_m2": 6240,
+        "mediana_m2": 6933,
         "muestras": 61
       },
       {
         "nombre": "Pacífico",
-        "mediana_m2": 5601,
+        "mediana_m2": 6223,
         "muestras": 226
       }
     ],
     "Salamanca": [
       {
         "nombre": "Castellana",
-        "mediana_m2": 9733,
+        "mediana_m2": 10814,
         "muestras": 170
       },
       {
         "nombre": "Fuente del Berro",
-        "mediana_m2": 6345,
+        "mediana_m2": 7050,
         "muestras": 71
       },
       {
         "nombre": "Goya",
-        "mediana_m2": 8195,
+        "mediana_m2": 9105,
         "muestras": 278
       },
       {
         "nombre": "Guindalera",
-        "mediana_m2": 5836,
+        "mediana_m2": 6485,
         "muestras": 199
       },
       {
         "nombre": "Lista",
-        "mediana_m2": 8237,
+        "mediana_m2": 9153,
         "muestras": 147
       },
       {
         "nombre": "Recoletos",
-        "mediana_m2": 11836,
+        "mediana_m2": 13152,
         "muestras": 240
       }
     ],
     "Tetuán": [
       {
         "nombre": "Bellas Vistas",
-        "mediana_m2": 4867,
+        "mediana_m2": 5408,
         "muestras": 234
       },
       {
         "nombre": "Berruguete",
-        "mediana_m2": 4556,
+        "mediana_m2": 5062,
         "muestras": 186
       },
       {
         "nombre": "Cuatro Caminos",
-        "mediana_m2": 5925,
+        "mediana_m2": 6583,
         "muestras": 349
       },
       {
         "nombre": "Cuzco-Castillejos",
-        "mediana_m2": 5826,
+        "mediana_m2": 6474,
         "muestras": 235
       },
       {
         "nombre": "Valdeacederas",
-        "mediana_m2": 4573,
+        "mediana_m2": 5082,
         "muestras": 244
       },
       {
         "nombre": "Ventilla-Almenara",
-        "mediana_m2": 4567,
+        "mediana_m2": 5075,
         "muestras": 110
       }
     ],
     "Usera": [
       {
         "nombre": "12 de Octubre-Orcasur",
-        "mediana_m2": 2280,
+        "mediana_m2": 2534,
         "muestras": 53
       },
       {
         "nombre": "Almendrales",
-        "mediana_m2": 2893,
+        "mediana_m2": 3214,
         "muestras": 149
       },
       {
         "nombre": "Moscardó",
-        "mediana_m2": 3142,
+        "mediana_m2": 3491,
         "muestras": 133
       },
       {
         "nombre": "Orcasitas",
-        "mediana_m2": 2362,
+        "mediana_m2": 2625,
         "muestras": 92
       },
       {
         "nombre": "Pradolongo",
-        "mediana_m2": 2840,
+        "mediana_m2": 3156,
         "muestras": 104
       },
       {
         "nombre": "San Fermín",
-        "mediana_m2": 2723,
+        "mediana_m2": 3025,
         "muestras": 105
       },
       {
         "nombre": "Zofío",
-        "mediana_m2": 2590,
+        "mediana_m2": 2878,
         "muestras": 58
       }
     ],
     "Vicálvaro": [
       {
         "nombre": "Ambroz",
-        "mediana_m2": 2813,
+        "mediana_m2": 3125,
         "muestras": 91
       },
       {
         "nombre": "Casco Histórico de Vicálvaro",
-        "mediana_m2": 2911,
+        "mediana_m2": 3234,
         "muestras": 87
       },
       {
         "nombre": "El Cañaveral - Los Berrocales",
-        "mediana_m2": 3303,
+        "mediana_m2": 3670,
         "muestras": 286
       },
       {
         "nombre": "Valdebernardo - Valderribas",
-        "mediana_m2": 3960,
+        "mediana_m2": 4400,
         "muestras": 52
       }
     ],
     "Villa de Vallecas": [
       {
         "nombre": "Casco Histórico de Vallecas",
-        "mediana_m2": 2736,
+        "mediana_m2": 3040,
         "muestras": 201
       },
       {
         "nombre": "Ensanche de Vallecas - La Gavia",
-        "mediana_m2": 3677,
+        "mediana_m2": 4085,
         "muestras": 344
       },
       {
         "nombre": "Santa Eugenia",
-        "mediana_m2": 2921,
+        "mediana_m2": 3245,
         "muestras": 59
       }
     ],
     "Villaverde": [
       {
         "nombre": "Butarque",
-        "mediana_m2": 2982,
+        "mediana_m2": 3313,
         "muestras": 180
       },
       {
         "nombre": "Los Rosales",
-        "mediana_m2": 2507,
+        "mediana_m2": 2786,
         "muestras": 161
       },
       {
         "nombre": "Los Ángeles",
-        "mediana_m2": 2403,
+        "mediana_m2": 2670,
         "muestras": 111
       },
       {
         "nombre": "San Andrés",
-        "mediana_m2": 2323,
+        "mediana_m2": 2581,
         "muestras": 276
       },
       {
         "nombre": "San Cristóbal",
-        "mediana_m2": 1945,
+        "mediana_m2": 2161,
         "muestras": 86
       }
     ]

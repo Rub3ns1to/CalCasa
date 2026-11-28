@@ -148,7 +148,6 @@ class AppraisalService:
 
         base_price, uncertainty_band_pct = self.predictor.predict_base_price(prop)
         factores = self.predictor.explain_base_price(prop, base_price)
-        comparables = self.predictor.find_comparables(prop, limit=4)
         vision_assessment = await self.vision_client.analyze(
             prepared_images,
             prop,
@@ -168,6 +167,12 @@ class AppraisalService:
             district_median_m2=district_median_m2,
             market_update_factor=self.predictor.market_update_factor,
             factores_precio_base=factores,
+        )
+        comparables = self.predictor.find_comparables(
+            prop,
+            limit=4,
+            visual_score=breakdown.score_visual_ponderado,
+            reference_price_m2=breakdown.precio_m2_estimado,
         )
 
         meta = self.predictor.get_metadata()

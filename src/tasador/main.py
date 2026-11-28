@@ -2,6 +2,7 @@
 
 import logging
 import re
+import unicodedata
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -226,12 +227,16 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     async def export_appraisal_pdf(appraisal: AppraisalResponse) -> Response:
         pdf_bytes = generate_appraisal_pdf(appraisal)
         zone = appraisal.propiedad.micro_barrio or appraisal.propiedad.barrio
-        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", zone).strip("_").lower() or "madrid"
+        ascii_zone = unicodedata.normalize("NFKD", zone).encode("ascii", "ignore").decode("ascii")
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", ascii_zone).strip("_").lower() or "madrid"
         filename = f"calcasa_{slug}_{int(appraisal.propiedad.metros_cuadrados)}m2.pdf"
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
     @app.exception_handler(Exception)

@@ -1389,9 +1389,14 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       const p = state.lastAppraisal.propiedad;
-      const zone = (p.micro_barrio || p.barrio).toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      const zone = (p.micro_barrio || p.barrio)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
       a.href = url;
-      a.download = `calcasa_${zone}_${Math.round(p.metros_cuadrados)}m2.pdf`;
+      a.download = `calcasa_${zone || "madrid"}_${Math.round(p.metros_cuadrados)}m2.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
