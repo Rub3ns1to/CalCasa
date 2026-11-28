@@ -9,6 +9,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    .calcasa-map-tooltip {
+      background: rgba(52, 78, 65, 0.94);
+      border: 1px solid #A3B18A;
+      border-radius: 10px;
+      color: #F6F5F0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 9px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .leaflet-tooltip-top.calcasa-map-tooltip::before {
+      border-top-color: rgba(52, 78, 65, 0.94);
+    }
+    .leaflet-container {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: #F5F4EF;
+    }
+  </style>
   <script>
     tailwind.config = {
       theme: {
@@ -119,26 +141,94 @@
         </div>
 
         <form id="appraisal-form" class="space-y-4" novalidate>
-          <!-- Distrito y Micro-barrio -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label for="barrio" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-                Distrito (Madrid)
+          <!-- Ubicación: Buscador de calle (CartoCiudad IGN) + Mapa interactivo estilo Idealista -->
+          <input type="hidden" id="barrio" name="barrio" value="" required />
+          <input type="hidden" id="micro_barrio" name="micro_barrio" value="" />
+
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="address-search-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Ubicación (Madrid capital)
               </label>
-              <select id="barrio" name="barrio" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]">
-                <option value="">Cargando distritos...</option>
-              </select>
+              <div class="inline-flex items-center gap-1">
+                <div class="inline-flex rounded-lg border border-[#DAD7CD] bg-[#F5F4EF] p-0.5 text-[11px] font-medium">
+                  <button type="button" id="map-mode-districts" class="px-2 py-0.5 rounded-md bg-[#344E41] text-white transition">
+                    21 distritos
+                  </button>
+                  <button type="button" id="map-mode-barrios" class="px-2 py-0.5 rounded-md text-[#344E41] hover:bg-white/70 transition">
+                    Barrios
+                  </button>
+                </div>
+                <button type="button" id="map-reset-btn" class="hidden text-[11px] font-semibold px-2 py-1 rounded-lg border border-[#DAD7CD] bg-white hover:bg-[#F5F4EF] text-[#344E41] transition">
+                  Ver todo Madrid
+                </button>
+              </div>
             </div>
-            <div>
-              <label for="micro_barrio" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
-                Barrio / Zona
-              </label>
-              <select id="micro_barrio" name="micro_barrio" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]">
-                <option value="">Todo el distrito (media)</option>
-              </select>
+
+            <!-- Buscador de calle, portal o barrio -->
+            <div class="relative">
+              <div class="relative flex items-center">
+                <svg class="w-4 h-4 text-[#588157] absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+                <input
+                  id="address-search-input"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Busca calle, portal o barrio (ej. Paseo de las Delicias 45)..."
+                  class="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-14 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#588157] focus:border-[#588157]"
+                />
+                <span id="address-search-spinner" class="hidden absolute right-9 text-[11px] font-medium text-[#588157]">
+                  ...
+                </span>
+                <button
+                  type="button"
+                  id="address-clear-btn"
+                  aria-label="Limpiar dirección"
+                  class="hidden absolute right-2.5 h-6 w-6 rounded-full text-slate-400 hover:text-[#344E41] hover:bg-[#F5F4EF] flex items-center justify-center text-sm transition"
+                >
+                  ×
+                </button>
+              </div>
+              <div id="address-suggestions" role="listbox" class="hidden absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-[#DAD7CD] bg-white shadow-lg divide-y divide-slate-100"></div>
             </div>
+
+            <!-- Mapa interactivo estilo Idealista -->
+            <div class="relative">
+              <div id="madrid-map" class="h-[260px] sm:h-[280px] w-full rounded-xl border border-[#DAD7CD] overflow-hidden relative z-0"></div>
+              <div class="pointer-events-none absolute bottom-2 left-2 z-10 rounded-lg bg-white/95 backdrop-blur px-2 py-1 border border-[#DAD7CD] shadow-sm flex items-center gap-1.5 text-[10px] font-medium text-[#344E41]">
+                <span class="text-slate-500">€/m²:</span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#C7CCB7]" title="Menos de 3.100 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#A3B18A]" title="3.100 – 4.000 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#588157]" title="4.000 – 5.200 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#3A5A40]" title="5.200 – 7.000 €/m²"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#344E41]" title="Más de 7.000 €/m²"></span>
+                <span class="text-slate-500">+alto</span>
+              </div>
+            </div>
+
+            <!-- Resumen de zona seleccionada -->
+            <div id="selected-zone-card" class="rounded-xl border border-[#A3B18A]/70 bg-[#F5F4EF] px-3.5 py-2.5 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p id="selected-zone-title" class="text-xs font-bold text-[#344E41]">
+                  Cargando mapa de Madrid...
+                </p>
+                <span id="selected-zone-price" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#344E41] text-white">
+                  -- €/m²
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p id="selected-zone-detail" class="text-[11px] text-slate-600 leading-snug"></p>
+                <button type="button" id="use-district-avg-btn" class="hidden text-[11px] font-semibold text-[#588157] hover:text-[#344E41] underline underline-offset-2 shrink-0">
+                  Usar media del distrito
+                </button>
+              </div>
+            </div>
+            <p id="map-attribution-hint" class="text-[11px] text-slate-400">
+              Haz clic en un distrito o barrio en el mapa, o busca una calle (CartoCiudad IGN · Madrid capital).
+            </p>
           </div>
-          <p id="district-median-hint" class="-mt-2 text-xs text-slate-500"></p>
 
           <!-- Tipología -->
           <div>
@@ -582,6 +672,6 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=20261128-1"></script>
+  <script src="/static/js/app.js?v=20261128-2"></script>
 </body>
 </html>

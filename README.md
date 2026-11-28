@@ -89,6 +89,7 @@ tasador-inmobiliario-multimodal/
 │   ├── model_metadata.json         # Métricas reales y medianas €/m² por distrito
 │   └── price_model.joblib          # Pipeline sklearn + XGBoost entrenado
 ├── scripts/
+│   ├── build_madrid_geojson.py     # Descarga y optimiza polígonos oficiales de Madrid
 │   ├── generate_madrid_dataset.py  # Generador reproducible (seed=42)
 │   └── train_model.py              # Entrenamiento compatible con Kaggle Madrid CSV
 ├── src/tasador/
@@ -100,6 +101,7 @@ tasador-inmobiliario-multimodal/
 │   │   └── predictor.py            # Carga del modelo, contrafactuales y comparables
 │   ├── services/
 │   │   ├── appraisal_service.py    # Orquestación y fórmula de ajuste visual
+│   │   ├── geocoding_service.py    # Buscador CartoCiudad IGN + PIP oficial de barrios
 │   │   └── pdf_report.py           # Generación de informe ejecutivo PDF con fpdf2
 │   └── vision/
 │       ├── heuristic_fallback.py   # Normalización Pillow + Modo Demo Local
@@ -107,13 +109,15 @@ tasador-inmobiliario-multimodal/
 │       └── prompts.py              # Prompting especializado en tasación Madrid
 ├── static/
 │   ├── favicon.svg                 # Isotipo compacto de 3 fachadas (CalCasa)
+│   ├── geo/                        # Límites optimizados WGS84 (21 distritos + 131 barrios)
 │   ├── img/
 │   │   └── calcasa-logo.svg        # Logotipo vectorial principal de 7 fachadas
-│   ├── index.html                  # Interfaz editorial Tailwind CSS
-│   └── js/app.js                   # Drag & drop, modal, historial y BYOK
+│   ├── index.html                  # Interfaz editorial Tailwind CSS + mapa Leaflet
+│   └── js/app.js                   # Mapa interactivo, buscador de calle, modal, historial y BYOK
 └── tests/
     ├── conftest.py
     ├── test_api.py
+    ├── test_geocoding.py
     ├── test_ml_pipeline.py
     ├── test_valuation_math.py
     └── test_vision_parsing.py
@@ -241,6 +245,9 @@ Cómo funciona en producción:
 | `GET` | `/` | Sirve la interfaz web del tasador |
 | `GET` | `/api/health` | Estado del modelo tabular, proveedor visual y soporte `byok_supported` |
 | `GET` | `/api/metadata` | Distritos con sus 126 micro-barrios, medianas `€/m²`, tipologías, benchmark e importancias |
+| `GET` | `/api/geocode/search` | Autocompletado de calles/portales de Madrid vía CartoCiudad IGN y zonas locales |
+| `GET` | `/api/geocode/resolve` | Resuelve una vía de CartoCiudad a su distrito, barrio oficial y referencia `€/m²` |
+| `GET` | `/api/geocode/reverse` | Resolución punto-en-polígono (`lat`, `lon`) en Madrid capital |
 | `POST` | `/api/appraise` | Recibe `multipart/form-data` con características y `1–10` fotos (y cabeceras opcionales `X-Vision-Api-Key` / `X-Vision-Provider`); devuelve valoración, factores y testigos comparables |
 | `POST` | `/api/report/pdf` | Genera y descarga el informe ejecutivo de tasación en PDF (`fpdf2`) |
 
@@ -250,6 +257,7 @@ Cómo funciona en producción:
 
 - [x] Entrenamiento sobre dataset real de Kaggle (`21.551` viviendas limpias de Madrid).
 - [x] Jerarquía **Distrito + 126 micro-barrios** y tipología (`Piso`, `Ático`, `Dúplex`, `Casa o chalet`).
+- [x] **Mapa interactivo estilo Idealista (Leaflet)** + **buscador de calle y portal vía CartoCiudad (IGN)** con detección automática de barrio y `€/m²`.
 - [x] Benchmark comparativo (`Ridge` vs `HistGradientBoosting` vs `XGBoost`), modal de transparencia ML y explicabilidad local por contrafactuales.
 - [x] **Testigos comparables reales anonimizados** del mismo barrio en la UI.
 - [x] **Historial local (`localStorage`)** y **exportación de informe PDF** descargable.

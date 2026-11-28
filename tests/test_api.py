@@ -30,6 +30,8 @@ def test_root_serves_html(demo_client: TestClient) -> None:
     assert "Tasador Inmobiliario Multimodal" in res.text
     assert "favicon.svg" in res.text
     assert "app.js?v=" in res.text
+    assert "madrid-map" in res.text
+    assert "address-search-input" in res.text
     assert "simulator-card" not in res.text
     assert "no-cache" in res.headers.get("cache-control", "")
 
@@ -46,9 +48,29 @@ def test_static_js_served_with_no_cache(demo_client: TestClient) -> None:
     res = demo_client.get("/static/js/app.js")
     assert res.status_code == 200
     assert "no-cache" in res.headers.get("cache-control", "")
-    for fn_name in ("downloadPdfReport", "renderComparables", "openModelModal", "renderVisionBadge"):
+    for fn_name in (
+        "downloadPdfReport",
+        "renderComparables",
+        "openModelModal",
+        "renderVisionBadge",
+        "initMap",
+        "setSelectedLocation",
+    ):
         assert fn_name in res.text
     assert "updateSimulator" not in res.text
+
+
+def test_geocode_reverse_and_local_search(demo_client: TestClient) -> None:
+    rev = demo_client.get("/api/geocode/reverse", params={"lat": 40.3955, "lon": -3.6928})
+    assert rev.status_code == 200
+    rev_data = rev.json()
+    assert rev_data["in_coverage"] is True
+    assert rev_data["distrito"] == "Arganzuela"
+    assert rev_data["micro_barrio"] == "Delicias"
+
+    out_rev = demo_client.get("/api/geocode/reverse", params={"lat": 41.3874, "lon": 2.1686})
+    assert out_rev.status_code == 200
+    assert out_rev.json()["in_coverage"] is False
 
 
 def test_health_and_metadata_endpoints(demo_client: TestClient) -> None:

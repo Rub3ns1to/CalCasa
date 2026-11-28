@@ -16,6 +16,7 @@ from tasador.ml.features import PROPERTY_TYPES
 from tasador.ml.predictor import TabularPricePredictor
 from tasador.schemas import AppraisalResponse, PropertyInput
 from tasador.services.appraisal_service import AppraisalService
+from tasador.services.geocoding_service import MadridGeocodingService
 from tasador.services.pdf_report import generate_appraisal_pdf
 from tasador.vision.openrouter_client import OpenRouterVisionClient, VisionClientError
 
@@ -42,9 +43,14 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             predictor=predictor,
             vision_client=vision_client,
         )
+        geocoding_service = MadridGeocodingService(
+            settings=settings,
+            predictor=predictor,
+        )
         application.state.settings = settings
         application.state.predictor = predictor
         application.state.appraisal_service = appraisal_service
+        application.state.geocoding_service = geocoding_service
         yield
 
     app = FastAPI(
@@ -112,6 +118,48 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                 "max_visual_adjustment_pct": cfg.max_visual_adjustment_pct,
             },
         }
+
+    @app.get("/api/geocode/search")
+    async def geocode_search(
+        request: Request,
+        q: str = "",
+        limit: int = 6,
+    ) -> dict[str, Any]:
+        geocoder: MadridGeocodingService = request.app.state.geocoding_service
+        bounded_limit = max(1, min(12, limit))
+        results = await geocoder.search_addresses(q, limit=bounded_limit)
+        return {"results": results}
+
+    @app.get("/api/geocode/resolve")
+    async def geocode_resolve(
+        request: Request,
+        id: str,
+        type: str = "callejero",
+        label: str = "",
+    ) -> dict[str, Any]:
+        geocoder: MadridGeocodingService = request.app.state.geocoding_service
+        try:
+            return await geocoder.resolve_cartociudad_candidate(
+                cand_id=id,
+                cand_type=type,
+                label=label,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail="No se pudo resolver la dirección en CartoCiudad.",
+            ) from exc
+
+    @app.get("/api/geocode/reverse")
+    async def geocode_reverse(
+        request: Request,
+        lat: float,
+        lon: float,
+    ) -> dict[str, Any]:
+        geocoder: MadridGeocodingService = request.app.state.geocoding_service
+        return geocoder.locate_point(lat=lat, lon=lon)
 
     @app.post("/api/appraise", response_model=AppraisalResponse)
     async def appraise_property(

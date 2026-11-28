@@ -92,12 +92,14 @@ class Settings(BaseSettings):
     max_images: int = Field(default=10, ge=1, le=20)
     max_image_size_mb: int = Field(default=8, ge=1, le=25)
     allow_fallback_on_error: bool = Field(default=True)
+    geocoder_timeout_seconds: float = Field(default=6.0, ge=1.0, le=20.0)
     log_level: str = Field(default="INFO")
 
     model_path: Path = Field(default=BASE_DIR / "models" / "price_model.joblib")
     metadata_path: Path = Field(default=BASE_DIR / "models" / "model_metadata.json")
     comparables_path: Path = Field(default=BASE_DIR / "models" / "comparables_index.json.gz")
     static_dir: Path = Field(default=BASE_DIR / "static")
+    geo_dir: Path = Field(default=BASE_DIR / "static" / "geo")
 
     @model_validator(mode="after")
     def _resolve_env_references(self) -> "Settings":
