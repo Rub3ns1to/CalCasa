@@ -51,6 +51,7 @@
     compareActiveB: null,
     serverVisionMode: "demo",
     serverVisionModel: "",
+    serverEmailEnabled: false,
     serverHealthLoaded: false,
   };
 
@@ -102,6 +103,8 @@
     togglesSectionLabel: document.getElementById("toggles-section-label"),
     piscinaToggleLabel: document.getElementById("piscina-toggle-label"),
     toggleBtns: document.querySelectorAll(".toggle-btn"),
+    detallesAdicionales: document.getElementById("detalles_adicionales"),
+    detallesCounter: document.getElementById("detalles-counter"),
     dropZone: document.getElementById("drop-zone"),
     photoInput: document.getElementById("photo-input"),
     photoLimitLabel: document.getElementById("photo-limit-label"),
@@ -127,6 +130,17 @@
     comparisonPill: document.getElementById("district-comparison-pill"),
     downloadPdfBtn: document.getElementById("download-pdf-btn"),
     downloadPdfLabel: document.getElementById("download-pdf-label"),
+    openEmailModalBtn: document.getElementById("open-email-modal-btn"),
+    emailModal: document.getElementById("email-modal"),
+    closeEmailModalBtn: document.getElementById("close-email-modal-btn"),
+    emailModalSummary: document.getElementById("email-modal-summary"),
+    emailReportForm: document.getElementById("email-report-form"),
+    emailRecipientName: document.getElementById("email-recipient-name"),
+    emailRecipientAddress: document.getElementById("email-recipient-address"),
+    emailModalFeedback: document.getElementById("email-modal-feedback"),
+    previewEmailBtn: document.getElementById("preview-email-btn"),
+    sendEmailBtn: document.getElementById("send-email-btn"),
+    sendEmailLabel: document.getElementById("send-email-label"),
     resultRange: document.getElementById("result-range"),
     resultCentral: document.getElementById("result-central"),
     resultM2: document.getElementById("result-m2"),
@@ -178,6 +192,12 @@
   function clearError() {
     els.errorBanner.textContent = "";
     els.errorBanner.classList.add("hidden");
+  }
+
+  function updateDetallesCounter() {
+    if (!els.detallesAdicionales || !els.detallesCounter) return;
+    const len = els.detallesAdicionales.value.length;
+    els.detallesCounter.textContent = `${len} / 300`;
   }
 
   function getByokState() {
@@ -1456,6 +1476,7 @@
       p.planta,
       Boolean(p.urbanizacion),
       Boolean(p.piscina),
+      p.detalles_adicionales || "",
       v.precio_ajustado,
     ]);
 
@@ -1482,6 +1503,10 @@
     if (els.habitaciones) els.habitaciones.value = p.habitaciones;
     if (els.banos) els.banos.value = p.banos;
     if (els.planta) els.planta.value = p.planta;
+    if (els.detallesAdicionales) {
+      els.detallesAdicionales.value = p.detalles_adicionales || "";
+      updateDetallesCounter();
+    }
 
     Object.keys(state.toggles).forEach((key) => {
       state.toggles[key] = Boolean(p[key]);
@@ -2212,6 +2237,14 @@
       extrasWrap.appendChild(nonePill);
     }
     specBlock.appendChild(extrasWrap);
+
+    if (p.detalles_adicionales) {
+      const notesBox = document.createElement("p");
+      notesBox.className =
+        "text-[11px] text-slate-600 bg-[#F5F4EF] border border-[#DAD7CD]/80 rounded-lg px-2.5 py-1.5 leading-snug";
+      notesBox.textContent = p.detalles_adicionales;
+      specBlock.appendChild(notesBox);
+    }
     upper.appendChild(specBlock);
 
     // Bloque Auditoría visual IA
@@ -2421,6 +2454,89 @@
     }
   }
 
+  function showEmailFeedback(message, tone = "info") {
+    if (!els.emailModalFeedback) return;
+    if (!message) {
+      els.emailModalFeedback.textContent = "";
+      els.emailModalFeedback.classList.add("hidden");
+      return;
+    }
+    const styles = {
+      success: "rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 px-3.5 py-2.5 text-xs",
+      error: "rounded-xl border border-rose-200 bg-rose-50 text-rose-800 px-3.5 py-2.5 text-xs",
+      info: "rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-3.5 py-2.5 text-xs",
+    };
+    els.emailModalFeedback.className = styles[tone] || styles.info;
+    els.emailModalFeedback.textContent = message;
+  }
+
+  function openEmailModal() {
+    if (!els.emailModal || !state.lastAppraisal) return;
+    const p = state.lastAppraisal.propiedad;
+    const v = state.lastAppraisal.valoracion;
+    const zone = p.municipio === "Madrid" ? (p.micro_barrio || p.barrio) : p.municipio;
+    if (els.emailModalSummary) {
+      els.emailModalSummary.textContent =
+        `${p.tipo_vivienda} · ${zone} · ${p.metros_cuadrados} m² (${formatEur(v.rango_min)} – ${formatEur(v.rango_max)})`;
+    }
+    if (!state.serverEmailEnabled) {
+      showEmailFeedback(
+        "El envío directo requiere activar BREVO_API_KEY y EMAIL_FROM en el servidor. Puedes pulsar «Ver vista previa» para comprobar el correo completo.",
+        "info"
+      );
+    } else {
+      showEmailFeedback("");
+    }
+    els.emailModal.classList.remove("hidden");
+  }
+
+  function closeEmailModal() {
+    if (els.emailModal) {
+      els.emailModal.classList.add("hidden");
+    }
+  }
+
+  function getEmailPayloadFromModal(requireEmail = true) {
+    const emailVal = els.emailRecipientAddress ? els.emailRecipientAddress.value.trim() : "";
+    const effectiveEmail = emailVal || (requireEmail ? "" : "vista.previa@calcasa.es");
+    const nombreVal = els.emailRecipientName ? els.emailRecipientName.value.trim() : "";
+    return {
+      email: effectiveEmail,
+      nombre: nombreVal || null,
+      direccion: state.location.address || null,
+      appraisal: state.lastAppraisal,
+    };
+  }
+
+  async function previewEmailReport() {
+    if (!state.lastAppraisal) return;
+    const payload = getEmailPayloadFromModal(false);
+    try {
+      const response = await fetch("/api/report/email/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        showEmailFeedback(
+          typeof err.detail === "string"
+            ? err.detail
+            : "No se pudo generar la vista previa del correo.",
+          "error"
+        );
+        return;
+      }
+      const htmlText = await response.text();
+      const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (_err) {
+      showEmailFeedback("Error de red al generar la vista previa.", "error");
+    }
+  }
+
   async function initApp() {
     syncContextualFormFields();
     state.history = loadHistory();
@@ -2450,6 +2566,7 @@
         const health = await healthRes.json();
         state.serverVisionMode = health.vision_mode || "demo";
         state.serverVisionModel = health.vision_model || health.openrouter_model || "";
+        state.serverEmailEnabled = Boolean(health.email_enabled);
         state.serverHealthLoaded = true;
         const isLive = state.serverVisionMode !== "demo";
 
@@ -2808,13 +2925,76 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (els.compareModal && !els.compareModal.classList.contains("hidden")) {
+      if (els.emailModal && !els.emailModal.classList.contains("hidden")) {
+        closeEmailModal();
+      } else if (els.compareModal && !els.compareModal.classList.contains("hidden")) {
         closeCompareModal();
       } else if (!els.modelModal.classList.contains("hidden")) {
         closeModelModal();
       }
     }
   });
+
+  if (els.detallesAdicionales) {
+    els.detallesAdicionales.addEventListener("input", updateDetallesCounter);
+  }
+  if (els.openEmailModalBtn) {
+    els.openEmailModalBtn.addEventListener("click", openEmailModal);
+  }
+  if (els.closeEmailModalBtn) {
+    els.closeEmailModalBtn.addEventListener("click", closeEmailModal);
+  }
+  if (els.emailModal) {
+    els.emailModal.addEventListener("click", (e) => {
+      if (e.target === els.emailModal) {
+        closeEmailModal();
+      }
+    });
+  }
+  if (els.previewEmailBtn) {
+    els.previewEmailBtn.addEventListener("click", previewEmailReport);
+  }
+  if (els.emailReportForm) {
+    els.emailReportForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.lastAppraisal) return;
+      const bodyPayload = getEmailPayloadFromModal(true);
+      if (!bodyPayload.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(bodyPayload.email)) {
+        showEmailFeedback("Introduce una dirección de correo electrónico válida.", "error");
+        return;
+      }
+
+      if (els.sendEmailBtn) els.sendEmailBtn.disabled = true;
+      if (els.sendEmailLabel) els.sendEmailLabel.textContent = "Enviando...";
+      showEmailFeedback("");
+
+      try {
+        const response = await fetch("/api/report/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyPayload),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const msg =
+            typeof data.detail === "string"
+              ? data.detail
+              : "No se pudo enviar el correo electrónico en este momento.";
+          showEmailFeedback(msg, response.status === 503 ? "info" : "error");
+          return;
+        }
+        showEmailFeedback(
+          `Valoración enviada correctamente a ${data.recipient || bodyPayload.email}. Revisa tu bandeja de entrada.`,
+          "success"
+        );
+      } catch (_err) {
+        showEmailFeedback("Error de red al intentar enviar el correo.", "error");
+      } finally {
+        if (els.sendEmailBtn) els.sendEmailBtn.disabled = false;
+        if (els.sendEmailLabel) els.sendEmailLabel.textContent = "Enviar valoración";
+      }
+    });
+  }
 
   els.form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -2858,6 +3038,10 @@
     formData.append("urbanizacion", String(urbanizacionVal));
     formData.append("piscina", String(piscinaVal));
     formData.append("metros_parcela", parcelaVal);
+    const detallesTxt = els.detallesAdicionales ? els.detallesAdicionales.value.trim() : "";
+    if (detallesTxt) {
+      formData.append("detalles_adicionales", detallesTxt);
+    }
 
     const byok = getByokState();
     els.submitBtn.disabled = true;

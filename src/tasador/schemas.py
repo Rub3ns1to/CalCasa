@@ -1,8 +1,11 @@
 """Esquemas Pydantic de entrada y salida de la API de tasación."""
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class PropertyInput(BaseModel):
@@ -48,6 +51,19 @@ class PropertyInput(BaseModel):
         le=10000.0,
         description="Superficie de parcela o jardín en m² (solo chalets)",
     )
+    detalles_adicionales: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Notas adicionales libres sobre la vivienda (máx. 300 caracteres)",
+    )
+
+    @field_validator("detalles_adicionales")
+    @classmethod
+    def clean_detalles_adicionales(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).strip().split())
+        return cleaned or None
 
     @model_validator(mode="after")
     def enforce_property_type_rules(self) -> "PropertyInput":
@@ -180,3 +196,36 @@ class AppraisalResponse(BaseModel):
     modelo_tabular: dict[str, Any]
     comparables: list[ComparableProperty] = Field(default_factory=list)
     municipios_vecinos: list[NeighborMunicipality] = Field(default_factory=list)
+
+
+class EmailReportRequest(BaseModel):
+    """Petición para enviar el informe de tasación por correo electrónico."""
+
+    email: str = Field(..., min_length=5, max_length=254)
+    nombre: str | None = Field(default=None, max_length=120)
+    direccion: str | None = Field(default=None, max_length=200)
+    appraisal: AppraisalResponse
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Introduce un correo electrónico válido.")
+        return cleaned
+
+    @field_validator("nombre", "direccion")
+    @classmethod
+    def clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(value.strip().split())
+        return cleaned or None
+
+
+class EmailReportResponse(BaseModel):
+    """Respuesta tras enviar el informe de tasación por correo."""
+
+    status: Literal["sent"] = "sent"
+    provider: str
+    recipient: str

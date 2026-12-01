@@ -34,6 +34,8 @@ def test_root_serves_html(demo_client: TestClient) -> None:
     assert "address-search-input" in res.text
     assert "compare-modal" in res.text
     assert "open-compare-modal-btn" in res.text
+    assert "email-modal" in res.text
+    assert "detalles_adicionales" in res.text
     assert "simulator-card" not in res.text
     assert "no-cache" in res.headers.get("cache-control", "")
 
@@ -59,6 +61,7 @@ def test_static_js_served_with_no_cache(demo_client: TestClient) -> None:
         "setSelectedLocation",
         "openCompareModal",
         "renderCompareModal",
+        "openEmailModal",
     ):
         assert fn_name in res.text
     assert "updateSimulator" not in res.text

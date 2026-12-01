@@ -59,9 +59,15 @@ def build_user_prompt(prop: PropertyInput) -> str:
         orientacion_txt = "exterior" if prop.exterior else "interior"
         detalle_estructural = f"planta {prop.planta}, {ascensor_txt}, {orientacion_txt}, {extras_txt}"
 
+    notas_txt = (
+        f" Detalles adicionales indicados: {prop.detalles_adicionales}."
+        if prop.detalles_adicionales
+        else ""
+    )
+
     return (
         f"Evalúa estas fotografías de un inmueble ({prop.tipo_vivienda.lower()}) en el {ubicacion}: "
         f"{prop.metros_cuadrados:.0f} m², {prop.habitaciones} habitaciones, {prop.banos} baños, "
-        f"{detalle_estructural}. "
+        f"{detalle_estructural}.{notas_txt} "
         "Devuelve estrictamente el JSON solicitado en español."
     )

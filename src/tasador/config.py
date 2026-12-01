@@ -93,6 +93,12 @@ class Settings(BaseSettings):
     max_image_size_mb: int = Field(default=8, ge=1, le=25)
     allow_fallback_on_error: bool = Field(default=True)
     geocoder_timeout_seconds: float = Field(default=6.0, ge=1.0, le=20.0)
+    app_public_url: str = Field(default="https://calcasa.onrender.com")
+    brevo_api_key: str = Field(default="")
+    resend_api_key: str = Field(default="")
+    email_from: str = Field(default="")
+    email_from_name: str = Field(default="CalCasa · Tasador Inmobiliario")
+    email_timeout_seconds: float = Field(default=15.0, ge=3.0, le=60.0)
     log_level: str = Field(default="INFO")
 
     model_path: Path = Field(default=BASE_DIR / "models" / "price_model.joblib")
@@ -370,6 +376,22 @@ class Settings(BaseSettings):
     def has_vision_api(self) -> bool:
         """Indica si existe al menos un proveedor de visión real configurado."""
         return self.resolve_vision_target().protocol != "demo"
+
+    @property
+    def email_provider(self) -> Literal["brevo", "resend"] | None:
+        """Devuelve el proveedor HTTP de correo configurado y listo para enviar."""
+        if not self.email_from.strip():
+            return None
+        if _is_valid_api_key(self.brevo_api_key):
+            return "brevo"
+        if _is_valid_api_key(self.resend_api_key):
+            return "resend"
+        return None
+
+    @property
+    def email_enabled(self) -> bool:
+        """Indica si el envío de informes por correo está operativo en el servidor."""
+        return self.email_provider is not None
 
     @property
     def max_image_size_bytes(self) -> int:

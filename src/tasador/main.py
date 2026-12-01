@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -15,8 +15,19 @@ from tasador import __version__
 from tasador.config import Settings, get_settings
 from tasador.ml.features import PROPERTY_TYPES
 from tasador.ml.predictor import TabularPricePredictor
-from tasador.schemas import AppraisalResponse, PropertyInput
+from tasador.schemas import (
+    AppraisalResponse,
+    EmailReportRequest,
+    EmailReportResponse,
+    PropertyInput,
+)
 from tasador.services.appraisal_service import AppraisalService
+from tasador.services.email_report import (
+    EmailDeliveryError,
+    EmailNotConfiguredError,
+    build_appraisal_email_html,
+    send_appraisal_email,
+)
 from tasador.services.geocoding_service import MadridGeocodingService
 from tasador.services.pdf_report import generate_appraisal_pdf
 from tasador.vision.openrouter_client import OpenRouterVisionClient, VisionClientError
@@ -101,6 +112,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             "vision_model": target.model,
             "openrouter_model": target.model,
             "byok_supported": True,
+            "email_enabled": cfg.email_enabled,
+            "email_provider": cfg.email_provider,
             "version": __version__,
         }
 
@@ -183,6 +196,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         urbanizacion: bool = Form(False),
         piscina: bool = Form(False),
         metros_parcela: float = Form(0.0),
+        detalles_adicionales: str | None = Form(None),
         fotos: list[UploadFile] = File(...),
         x_vision_api_key: str | None = Header(default=None, alias="X-Vision-Api-Key"),
         x_vision_provider: str = Header(default="auto", alias="X-Vision-Provider"),
@@ -207,6 +221,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                 urbanizacion=urbanizacion,
                 piscina=piscina,
                 metros_parcela=metros_parcela,
+                detalles_adicionales=detalles_adicionales,
             )
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=exc.errors()) from exc
@@ -254,6 +269,34 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    @app.post("/api/report/email/preview", response_class=HTMLResponse)
+    async def preview_appraisal_email(
+        request: Request,
+        req: EmailReportRequest,
+    ) -> HTMLResponse:
+        base_url = str(request.base_url).rstrip("/")
+        _, html_body, _ = build_appraisal_email_html(
+            appraisal=req.appraisal,
+            nombre=req.nombre,
+            direccion=req.direccion,
+            public_url=base_url,
+        )
+        return HTMLResponse(content=html_body)
+
+    @app.post("/api/report/email", response_model=EmailReportResponse)
+    async def send_appraisal_email_endpoint(
+        request: Request,
+        req: EmailReportRequest,
+    ) -> EmailReportResponse:
+        cfg: Settings = request.app.state.settings
+        base_url = cfg.app_public_url.strip() or str(request.base_url).rstrip("/")
+        try:
+            return await send_appraisal_email(cfg, req, base_url_override=base_url)
+        except EmailNotConfiguredError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except EmailDeliveryError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.exception_handler(Exception)
     async def fallback_exception_handler(_request: Request, exc: Exception) -> JSONResponse:

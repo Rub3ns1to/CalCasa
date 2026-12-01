@@ -548,7 +548,12 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
 
     # Preparar textos medidos con exactitud antes de dibujar la caja contenedora
     pdf.set_font(ff, "", 7.9)
-    just_lines = _wrap_clamped(pdf, vis.justificacion, 170.0, 3.8, max_lines=4)
+    if prop.detalles_adicionales:
+        just_lines = _wrap_clamped(pdf, vis.justificacion, 170.0, 3.8, max_lines=3)
+        notes_line = _truncate_to_width(pdf, f"Notas: {prop.detalles_adicionales}", 166.0)
+        just_lines.append(notes_line)
+    else:
+        just_lines = _wrap_clamped(pdf, vis.justificacion, 170.0, 3.8, max_lines=4)
     just_box_h = 7.2 + len(just_lines) * 3.8 + 1.8
 
     pdf.set_font(ff, "", 7.6)
