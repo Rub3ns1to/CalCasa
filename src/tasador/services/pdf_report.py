@@ -67,7 +67,7 @@ class _AppraisalPDF(FPDF):
         self.set_auto_page_break(auto=False)
         self.set_margins(14, 14, 14)
         self.set_title("Informe de Tasación Inmobiliaria - CalCasa Madrid")
-        self.set_author("Rubén García Núñez")
+        self.set_author("Rubén García")
         self.set_creator("CalCasa - Tasador Inmobiliario Multimodal")
         self.set_subject("Estimación orientativa del valor de mercado en Madrid")
 
@@ -287,7 +287,7 @@ def generate_appraisal_pdf(appraisal: AppraisalResponse) -> bytes:
     pdf.set_xy(130, 12.6)
     pdf.set_font(ff, "B", 8.2)
     pdf.set_text_color(*WHITE)
-    pdf.cell(66, 5.0, pdf.txt("Por Rubén García Núñez"), align="R")
+    pdf.cell(66, 5.0, pdf.txt("Por Rubén García"), align="R")
 
     # 2. Tarjeta Hero de valoración
     hero_y = 30.2

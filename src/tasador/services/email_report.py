@@ -248,7 +248,7 @@ def build_appraisal_email_html(
                 Estimación orientativa generada el {html.escape(issued_at)} con fines informativos; no sustituye a una tasación oficial ECO ni a una visita presencial.
               </p>
               <p style="margin:0;color:#344E41;font-weight:600;">
-                CalCasa · Comunidad de Madrid · Por Rubén García Núñez
+                CalCasa · Comunidad de Madrid · Por Rubén García
               </p>
             </td>
           </tr>

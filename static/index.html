@@ -128,9 +128,6 @@
           <span class="h-2 w-2 rounded-full bg-slate-400"></span>
           Comprobando motor visual...
         </span>
-        <span class="text-xs text-slate-500 border-l border-[#DAD7CD] pl-2.5">
-          Por <strong class="font-semibold text-[#344E41]">Rubén García Núñez</strong>
-        </span>
       </div>
     </div>
   </header>
@@ -717,14 +714,23 @@
         </div>
 
         <!-- Pie con métricas reales del modelo tabular -->
-        <footer class="bg-white rounded-xl border border-[#DAD7CD] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="model-metrics-footer">Cargando métricas del modelo tabular...</span>
-            <button id="footer-model-modal-btn" type="button" class="text-[#3A5A40] hover:text-[#344E41] font-semibold underline underline-offset-2">
-              Ver benchmark e importancias
-            </button>
+        <footer class="bg-white rounded-xl border border-[#DAD7CD] px-4 py-3 space-y-1.5 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="model-metrics-footer">Cargando métricas del modelo tabular...</span>
+              <button id="footer-model-modal-btn" type="button" class="text-[#3A5A40] hover:text-[#344E41] font-semibold underline underline-offset-2">
+                Ver benchmark e importancias
+              </button>
+            </div>
+            <span>Estimación orientativa; no sustituye a una tasación oficial ECO.</span>
           </div>
-          <span>Nota: estimación orientativa de portfolio, no sustituye a una tasación oficial ECO.</span>
+          <div class="pt-1.5 border-t border-[#EBE8DF] flex flex-wrap items-center gap-2">
+            <span>Desarrollado por <strong class="font-semibold text-[#344E41]">Rubén García</strong></span>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/Rub3ns1to" target="_blank" rel="noopener noreferrer" class="text-[#3A5A40] hover:text-[#344E41] font-semibold underline underline-offset-2 transition">GitHub</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://www.linkedin.com/in/rub%C3%A9n-garc%C3%ADa-nu%C3%B1ez-37595b242/" target="_blank" rel="noopener noreferrer" class="text-[#3A5A40] hover:text-[#344E41] font-semibold underline underline-offset-2 transition">LinkedIn</a>
+          </div>
         </footer>
       </section>
     </div>
