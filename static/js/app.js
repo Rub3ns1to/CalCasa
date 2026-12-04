@@ -14,6 +14,7 @@
       piscina: false,
     },
     photos: [], // [{ file, url }]
+    lightboxIndex: -1,
     districtsData: new Map(), // nombre -> { mediana_m2, barrios: [...] }
     municipalitiesData: new Map(), // nombre -> { nombre, comarca, mediana_m2, confianza, centroid }
     geo: {
@@ -111,6 +112,15 @@
     photoCounter: document.getElementById("photo-counter"),
     clearPhotosBtn: document.getElementById("clear-photos-btn"),
     previewGrid: document.getElementById("preview-grid"),
+    photoLightboxModal: document.getElementById("photo-lightbox-modal"),
+    lightboxCaption: document.getElementById("lightbox-caption"),
+    lightboxDeleteBtn: document.getElementById("lightbox-delete-btn"),
+    closeLightboxBtn: document.getElementById("close-lightbox-btn"),
+    lightboxStage: document.getElementById("lightbox-stage"),
+    lightboxPrevBtn: document.getElementById("lightbox-prev-btn"),
+    lightboxNextBtn: document.getElementById("lightbox-next-btn"),
+    lightboxImage: document.getElementById("lightbox-image"),
+    lightboxThumbs: document.getElementById("lightbox-thumbs"),
     byokPanel: document.getElementById("byok-panel"),
     byokStatusPill: document.getElementById("byok-status-pill"),
     byokHelperText: document.getElementById("byok-helper-text"),
@@ -1210,6 +1220,130 @@
     }
   }
 
+  function isPhotoLightboxOpen() {
+    return Boolean(els.photoLightboxModal && !els.photoLightboxModal.classList.contains("hidden"));
+  }
+
+  function closePhotoLightbox() {
+    state.lightboxIndex = -1;
+    if (els.lightboxImage) {
+      els.lightboxImage.removeAttribute("src");
+      els.lightboxImage.alt = "";
+    }
+    if (els.photoLightboxModal) {
+      els.photoLightboxModal.classList.add("hidden");
+    }
+    document.body.classList.remove("overflow-hidden");
+  }
+
+  function renderPhotoLightbox() {
+    if (
+      !els.photoLightboxModal ||
+      state.photos.length === 0 ||
+      state.lightboxIndex < 0 ||
+      state.lightboxIndex >= state.photos.length
+    ) {
+      closePhotoLightbox();
+      return;
+    }
+
+    const item = state.photos[state.lightboxIndex];
+    const total = state.photos.length;
+    const pos = state.lightboxIndex + 1;
+
+    if (els.lightboxImage) {
+      els.lightboxImage.src = item.url;
+      els.lightboxImage.alt = `Foto ${pos} de ${total}`;
+    }
+
+    if (els.lightboxCaption) {
+      const fileName = item.file && item.file.name ? ` · ${item.file.name}` : "";
+      els.lightboxCaption.textContent = `Foto ${pos} de ${total}${fileName}`;
+    }
+
+    const hasMultiple = total > 1;
+    if (els.lightboxPrevBtn) {
+      els.lightboxPrevBtn.classList.toggle("hidden", !hasMultiple);
+    }
+    if (els.lightboxNextBtn) {
+      els.lightboxNextBtn.classList.toggle("hidden", !hasMultiple);
+    }
+
+    if (els.lightboxThumbs) {
+      els.lightboxThumbs.replaceChildren();
+      els.lightboxThumbs.classList.toggle("hidden", !hasMultiple);
+      if (hasMultiple) {
+        let activeBtn = null;
+        state.photos.forEach((thumbItem, idx) => {
+          const isCurrent = idx === state.lightboxIndex;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("aria-label", `Ver foto ${idx + 1} de ${total}`);
+          btn.className = isCurrent
+            ? "h-12 w-12 shrink-0 rounded-lg overflow-hidden ring-2 ring-[#A3B18A] opacity-100 transition"
+            : "h-12 w-12 shrink-0 rounded-lg overflow-hidden ring-1 ring-white/20 opacity-60 hover:opacity-100 transition";
+
+          const thumbImg = document.createElement("img");
+          thumbImg.src = thumbItem.url;
+          thumbImg.alt = `Miniatura ${idx + 1}`;
+          thumbImg.className = "w-full h-full object-cover";
+
+          btn.appendChild(thumbImg);
+          btn.addEventListener("click", () => {
+            state.lightboxIndex = idx;
+            renderPhotoLightbox();
+          });
+          if (isCurrent) {
+            activeBtn = btn;
+          }
+          els.lightboxThumbs.appendChild(btn);
+        });
+        if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+          activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+      }
+    }
+  }
+
+  function openPhotoLightbox(index) {
+    if (!els.photoLightboxModal || index < 0 || index >= state.photos.length) return;
+    state.lightboxIndex = index;
+    renderPhotoLightbox();
+    els.photoLightboxModal.classList.remove("hidden");
+    document.body.classList.add("overflow-hidden");
+    if (els.closeLightboxBtn) {
+      els.closeLightboxBtn.focus();
+    }
+  }
+
+  function stepPhotoLightbox(delta) {
+    if (state.photos.length <= 1) return;
+    state.lightboxIndex = (state.lightboxIndex + delta + state.photos.length) % state.photos.length;
+    renderPhotoLightbox();
+  }
+
+  function removePhotoAt(index) {
+    if (index < 0 || index >= state.photos.length) return;
+    const [removed] = state.photos.splice(index, 1);
+    if (removed && removed.url) {
+      URL.revokeObjectURL(removed.url);
+    }
+    clearError();
+    renderPhotoPreviews();
+
+    if (isPhotoLightboxOpen()) {
+      if (state.photos.length === 0) {
+        closePhotoLightbox();
+      } else {
+        if (index < state.lightboxIndex) {
+          state.lightboxIndex -= 1;
+        }
+        state.lightboxIndex = Math.min(state.lightboxIndex, state.photos.length - 1);
+        renderPhotoLightbox();
+      }
+    }
+  }
+
   function renderPhotoPreviews() {
     els.photoCounter.textContent = `${state.photos.length} / ${state.maxFiles} fotos`;
     els.previewGrid.replaceChildren();
@@ -1224,30 +1358,45 @@
     }
 
     els.previewGrid.classList.remove("hidden");
+    const total = state.photos.length;
     state.photos.forEach((item, index) => {
       const card = document.createElement("div");
       card.className = "relative group rounded-xl overflow-hidden border border-slate-200 aspect-square bg-slate-100";
 
+      const zoomBtn = document.createElement("button");
+      zoomBtn.type = "button";
+      zoomBtn.setAttribute("aria-label", `Ampliar foto ${index + 1} de ${total}`);
+      zoomBtn.title = "Clic para ampliar";
+      zoomBtn.className =
+        "w-full h-full block cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#588157]";
+      zoomBtn.addEventListener("click", () => openPhotoLightbox(index));
+
       const img = document.createElement("img");
       img.src = item.url;
       img.alt = `Foto ${index + 1}`;
-      img.className = "w-full h-full object-cover";
+      img.className = "w-full h-full object-cover group-hover:scale-105 transition duration-200";
+      zoomBtn.appendChild(img);
+
+      const zoomBadge = document.createElement("span");
+      zoomBadge.setAttribute("aria-hidden", "true");
+      zoomBadge.className =
+        "pointer-events-none absolute bottom-1.5 left-1.5 h-6 w-6 rounded-full bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition";
+      zoomBadge.innerHTML =
+        '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.04 6.04a7.5 7.5 0 0 0 10.61 10.61ZM10.5 7.5v6m-3-3h6" /></svg>';
 
       const removeBtn = document.createElement("button");
       removeBtn.type = "button";
       removeBtn.setAttribute("aria-label", `Eliminar foto ${index + 1}`);
       removeBtn.textContent = "×";
       removeBtn.className =
-        "absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-slate-900/80 text-white text-sm leading-none flex items-center justify-center hover:bg-rose-600 transition";
+        "z-10 absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-slate-900/80 text-white text-sm leading-none flex items-center justify-center hover:bg-rose-600 transition";
       removeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        URL.revokeObjectURL(item.url);
-        state.photos.splice(index, 1);
-        clearError();
-        renderPhotoPreviews();
+        removePhotoAt(index);
       });
 
-      card.appendChild(img);
+      card.appendChild(zoomBtn);
+      card.appendChild(zoomBadge);
       card.appendChild(removeBtn);
       els.previewGrid.appendChild(card);
     });
@@ -2853,9 +3002,54 @@
     els.clearPhotosBtn.addEventListener("click", () => {
       state.photos.forEach((item) => URL.revokeObjectURL(item.url));
       state.photos = [];
+      closePhotoLightbox();
       clearError();
       renderPhotoPreviews();
     });
+  }
+
+  if (els.closeLightboxBtn) {
+    els.closeLightboxBtn.addEventListener("click", closePhotoLightbox);
+  }
+  if (els.lightboxPrevBtn) {
+    els.lightboxPrevBtn.addEventListener("click", () => stepPhotoLightbox(-1));
+  }
+  if (els.lightboxNextBtn) {
+    els.lightboxNextBtn.addEventListener("click", () => stepPhotoLightbox(1));
+  }
+  if (els.lightboxDeleteBtn) {
+    els.lightboxDeleteBtn.addEventListener("click", () => removePhotoAt(state.lightboxIndex));
+  }
+  if (els.photoLightboxModal) {
+    els.photoLightboxModal.addEventListener("click", (e) => {
+      if (e.target === els.photoLightboxModal || e.target === els.lightboxStage) {
+        closePhotoLightbox();
+      }
+    });
+  }
+  if (els.lightboxStage) {
+    let touchStartX = null;
+    els.lightboxStage.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.changedTouches && e.changedTouches.length === 1) {
+          touchStartX = e.changedTouches[0].clientX;
+        }
+      },
+      { passive: true }
+    );
+    els.lightboxStage.addEventListener(
+      "touchend",
+      (e) => {
+        if (touchStartX === null || !e.changedTouches || e.changedTouches.length === 0) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) >= 45) {
+          stepPhotoLightbox(dx < 0 ? 1 : -1);
+        }
+      },
+      { passive: true }
+    );
   }
 
   els.downloadPdfBtn.addEventListener("click", downloadPdfReport);
@@ -2924,6 +3118,20 @@
     }
   });
   document.addEventListener("keydown", (e) => {
+    if (isPhotoLightboxOpen()) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closePhotoLightbox();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepPhotoLightbox(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepPhotoLightbox(1);
+      }
+      return;
+    }
+
     if (e.key === "Escape") {
       if (els.emailModal && !els.emailModal.classList.contains("hidden")) {
         closeEmailModal();
