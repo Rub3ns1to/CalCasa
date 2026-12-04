@@ -1,5 +1,7 @@
 (() => {
   const HISTORY_STORAGE_KEY = "tasador_madrid_history_v1";
+  const PHOTO_DB_NAME = "calcasa_history_photos_v1";
+  const PHOTO_STORE_NAME = "photos";
   const MAX_HISTORY_ITEMS = 12;
 
   const state = {
@@ -15,6 +17,7 @@
     },
     photos: [], // [{ file, url }]
     lightboxIndex: -1,
+    photoRestoreToken: 0,
     districtsData: new Map(), // nombre -> { mediana_m2, barrios: [...] }
     municipalitiesData: new Map(), // nombre -> { nombre, comarca, mediana_m2, confianza, centroid }
     geo: {
@@ -112,6 +115,7 @@
     photoCounter: document.getElementById("photo-counter"),
     clearPhotosBtn: document.getElementById("clear-photos-btn"),
     previewGrid: document.getElementById("preview-grid"),
+    historyPhotosHint: document.getElementById("history-photos-hint"),
     photoLightboxModal: document.getElementById("photo-lightbox-modal"),
     lightboxCaption: document.getElementById("lightbox-caption"),
     lightboxDeleteBtn: document.getElementById("lightbox-delete-btn"),
@@ -1322,8 +1326,188 @@
     renderPhotoLightbox();
   }
 
+  function setHistoryPhotosHint(message = "") {
+    if (!els.historyPhotosHint) return;
+    els.historyPhotosHint.textContent = message;
+    els.historyPhotosHint.classList.toggle("hidden", !message);
+  }
+
+  let _photoDbPromise = null;
+
+  function openPhotoDb() {
+    if (typeof indexedDB === "undefined") {
+      return Promise.resolve(null);
+    }
+    if (_photoDbPromise) {
+      return _photoDbPromise;
+    }
+    _photoDbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(PHOTO_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(PHOTO_STORE_NAME)) {
+            db.createObjectStore(PHOTO_STORE_NAME, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          _photoDbPromise = null;
+          resolve(null);
+        };
+      } catch (_err) {
+        _photoDbPromise = null;
+        resolve(null);
+      }
+    });
+    return _photoDbPromise;
+  }
+
+  async function saveHistoryPhotos(entryId, files) {
+    if (!entryId || !Array.isArray(files) || files.length === 0) return;
+    try {
+      const db = await openPhotoDb();
+      if (!db) return;
+      const items = files.map((f, idx) => ({
+        name: (f && f.name) || `foto_${idx + 1}.jpg`,
+        type: (f && f.type) || "image/jpeg",
+        blob: f,
+      }));
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+          tx.objectStore(PHOTO_STORE_NAME).put({ id: entryId, items });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch (_err) {
+          resolve();
+        }
+      });
+    } catch (_err) {
+      // Ignora cuotas o bloqueos de IndexedDB en navegación privada
+    }
+  }
+
+  async function loadHistoryPhotos(entryId) {
+    if (!entryId) return [];
+    try {
+      const db = await openPhotoDb();
+      if (!db) return [];
+      const record = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PHOTO_STORE_NAME, "readonly");
+          const req = tx.objectStore(PHOTO_STORE_NAME).get(entryId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_err) {
+          resolve(null);
+        }
+      });
+      if (!record || !Array.isArray(record.items)) return [];
+      const files = [];
+      record.items.forEach((item, idx) => {
+        if (!item || !item.blob) return;
+        const fileName = item.name || `foto_${idx + 1}.jpg`;
+        const fileType = item.type || item.blob.type || "image/jpeg";
+        try {
+          files.push(new File([item.blob], fileName, { type: fileType }));
+        } catch (_err) {
+          files.push(item.blob);
+        }
+      });
+      return files;
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  async function deleteHistoryPhotos(entryIds) {
+    const ids = Array.isArray(entryIds) ? entryIds.filter((id) => id !== null && id !== undefined) : [];
+    if (!ids.length) return;
+    try {
+      const db = await openPhotoDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+          const store = tx.objectStore(PHOTO_STORE_NAME);
+          ids.forEach((id) => store.delete(id));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch (_err) {
+          resolve();
+        }
+      });
+    } catch (_err) {
+      // Ignora errores de limpieza en IndexedDB
+    }
+  }
+
+  async function clearAllHistoryPhotos() {
+    try {
+      const db = await openPhotoDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+          tx.objectStore(PHOTO_STORE_NAME).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch (_err) {
+          resolve();
+        }
+      });
+    } catch (_err) {
+      // Ignora errores de limpieza en IndexedDB
+    }
+  }
+
+  async function pruneOrphanHistoryPhotos(validIds) {
+    try {
+      const db = await openPhotoDb();
+      if (!db) return;
+      const keep = new Set(validIds || []);
+      const allKeys = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PHOTO_STORE_NAME, "readonly");
+          const req = tx.objectStore(PHOTO_STORE_NAME).getAllKeys();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        } catch (_err) {
+          resolve([]);
+        }
+      });
+      const orphanIds = allKeys.filter((k) => !keep.has(k));
+      if (orphanIds.length > 0) {
+        await deleteHistoryPhotos(orphanIds);
+      }
+    } catch (_err) {
+      // Ignora errores de mantenimiento en IndexedDB
+    }
+  }
+
+  function replaceCurrentPhotos(files = []) {
+    state.photos.forEach((item) => {
+      if (item && item.url) {
+        URL.revokeObjectURL(item.url);
+      }
+    });
+    closePhotoLightbox();
+    state.photos = (files || []).slice(0, state.maxFiles).map((file) => ({
+      file,
+      url: URL.createObjectURL(file),
+    }));
+    clearError();
+    renderPhotoPreviews();
+  }
+
   function removePhotoAt(index) {
     if (index < 0 || index >= state.photos.length) return;
+    state.photoRestoreToken += 1;
+    setHistoryPhotosHint("");
     const [removed] = state.photos.splice(index, 1);
     if (removed && removed.url) {
       URL.revokeObjectURL(removed.url);
@@ -1403,6 +1587,8 @@
   }
 
   function addFiles(fileList) {
+    state.photoRestoreToken += 1;
+    setHistoryPhotosHint("");
     clearError();
     const incoming = Array.from(fileList || []);
     for (const file of incoming) {
@@ -1591,7 +1777,7 @@
     }
   }
 
-  function addToHistory(appraisal) {
+  function addToHistory(appraisal, photos = []) {
     const p = appraisal.propiedad;
     const v = appraisal.valoracion;
     const pMuni = p.municipio || "Madrid";
@@ -1629,22 +1815,63 @@
       v.precio_ajustado,
     ]);
 
-    const filtered = state.history.filter((entry) => entry.fingerprint !== fingerprint);
+    const photoList = Array.isArray(photos) ? photos : [];
+    const removedIds = [];
+    const filtered = [];
+    state.history.forEach((entry) => {
+      if (entry.fingerprint === fingerprint) {
+        removedIds.push(entry.id);
+      } else {
+        filtered.push(entry);
+      }
+    });
+
+    const newId = Date.now();
     filtered.unshift({
-      id: Date.now(),
+      id: newId,
       fingerprint,
       savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+      photoCount: photoList.length,
+      hasSavedPhotos: photoList.length > 0,
       location: locationSnapshot,
       appraisal,
     });
-    state.history = filtered.slice(0, MAX_HISTORY_ITEMS);
+
+    const trimmed = filtered.slice(0, MAX_HISTORY_ITEMS);
+    filtered.slice(MAX_HISTORY_ITEMS).forEach((dropped) => {
+      removedIds.push(dropped.id);
+    });
+
+    state.history = trimmed;
     saveHistory();
     renderHistory();
+
+    if (removedIds.length > 0) {
+      deleteHistoryPhotos(removedIds);
+    }
+    if (photoList.length > 0) {
+      saveHistoryPhotos(newId, photoList);
+    }
   }
 
   function restoreHistoryEntry(entry) {
     const p = entry.appraisal?.propiedad;
     if (!p) return;
+
+    const restoreToken = ++state.photoRestoreToken;
+    setHistoryPhotosHint("");
+    replaceCurrentPhotos([]);
+
+    loadHistoryPhotos(entry.id).then((restoredFiles) => {
+      if (restoreToken !== state.photoRestoreToken) return;
+      if (restoredFiles.length > 0) {
+        replaceCurrentPhotos(restoredFiles);
+      } else {
+        setHistoryPhotosHint(
+          "Esta tasación se guardó sin copia local de sus fotos. Sube las fotos de esta vivienda si quieres volver a tasarla."
+        );
+      }
+    });
 
     if (els.tipoVivienda) els.tipoVivienda.value = p.tipo_vivienda;
     if (els.metros) els.metros.value = p.metros_cuadrados;
@@ -1766,9 +1993,11 @@
 
       const sub = document.createElement("p");
       sub.className = "text-slate-600 mt-0.5";
+      const nPhotos = entry.photoCount || v.num_fotos_analizadas || 0;
+      const photosLabel = nPhotos > 0 ? ` · ${nPhotos} fotos` : "";
       sub.textContent =
         `${formatEur(v.precio_ajustado)} (${v.precio_m2_estimado.toLocaleString("es-ES")} €/m²) · ` +
-        `Score ${v.score_visual_ponderado}/10 · ${entry.savedAt}`;
+        `Score ${v.score_visual_ponderado}/10${photosLabel} · ${entry.savedAt}`;
 
       info.appendChild(sub);
 
@@ -1826,6 +2055,9 @@
         state.history.splice(idx, 1);
         state.compareIds = state.compareIds.filter((id) => id !== removedId);
         saveHistory();
+        if (removedId !== undefined) {
+          deleteHistoryPhotos([removedId]);
+        }
         renderHistory();
         if (els.compareModal && !els.compareModal.classList.contains("hidden")) {
           if (state.history.length < 2) {
@@ -1987,7 +2219,7 @@
     renderNeighbors(data.municipios_vecinos || []);
 
     if (options.recordHistory) {
-      addToHistory(data);
+      addToHistory(data, options.photos || []);
     }
   }
 
@@ -2690,6 +2922,7 @@
     syncContextualFormFields();
     state.history = loadHistory();
     renderHistory();
+    pruneOrphanHistoryPhotos(state.history.map((e) => e.id));
     initMap();
 
     try {
@@ -3000,11 +3233,9 @@
 
   if (els.clearPhotosBtn) {
     els.clearPhotosBtn.addEventListener("click", () => {
-      state.photos.forEach((item) => URL.revokeObjectURL(item.url));
-      state.photos = [];
-      closePhotoLightbox();
-      clearError();
-      renderPhotoPreviews();
+      state.photoRestoreToken += 1;
+      setHistoryPhotosHint("");
+      replaceCurrentPhotos([]);
     });
   }
 
@@ -3060,6 +3291,7 @@
     state.compareActiveA = null;
     state.compareActiveB = null;
     saveHistory();
+    clearAllHistoryPhotos();
     renderHistory();
     closeCompareModal();
   });
@@ -3291,7 +3523,7 @@
         showError(msg);
         return;
       }
-      renderAppraisalResult(payload, { recordHistory: true });
+      renderAppraisalResult(payload, { recordHistory: true, photos: optimizedFiles });
     } catch (_err) {
       showError("Error de red al comunicarse con el servidor de tasación.");
     } finally {
