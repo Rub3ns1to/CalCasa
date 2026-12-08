@@ -29,6 +29,9 @@ data/
 tests/
 docs/*.pdf
 scripts/
+docker-compose.yml
+compose.yml
+compose.yaml
 
 # Sistema operativo e IDE
 .vscode/
